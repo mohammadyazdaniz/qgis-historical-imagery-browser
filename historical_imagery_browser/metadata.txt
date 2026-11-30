@@ -1,0 +1,20 @@
+[general]
+name=Historical Imagery Browser
+qgisMinimumVersion=3.22
+qgisMaximumVersion=3.99
+version=0.4.1
+author=mohammadyazdaniz
+email=mohammadyazdani2001iz@gmail.com
+description=Draw areas and export historical imagery as a GeoTIFF mosaic, JPEG tiles or GeoTIFF tiles using GEHistoricalImagery.
+about=Independent interface for GEHistoricalImagery by Mbucari and contributors. Requires the GEHistoricalImagery 0.7.1 executable installed separately and QGIS GDAL bindings. Supports Google Earth Time Machine and Esri Wayback. No API key is collected. Internet access is required; provider terms and imagery rights apply separately from the GPL software license.
+category=Raster
+icon=icon.svg
+homepage=https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser#readme
+repository=https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
+tracker=https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/issues
+license=GPL-3.0-or-later
+tags=imagery,historical,geotiff,wayback,google earth
+experimental=True
+deprecated=False
+changelog=0.4.1: Fix TIFF compression/color defaults; validate conflicting options before export.
+    0.4.0: Area drawing and polygon input; GeoTIFF mosaic and tile exports; date semantics; coverage; background conversion; cancellation and failure reporting; publication documentation.
