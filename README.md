@@ -6,14 +6,14 @@ and Esri World Imagery Wayback are accessed through the separately installed
 [GEHistoricalImagery](https://github.com/Mbucari/GEHistoricalImagery) CLI by Mbucari
 and contributors.
 
-Version **0.4.1**, experimental. QGIS **3.22–3.x**, tested locally with QGIS 3.44.14
+Version **0.4.2**, experimental. QGIS **3.22–3.x**, tested locally with QGIS 3.44.14
 on Linux. QGIS 4 is not currently supported. Windows/macOS require a matching
 GEHistoricalImagery executable and still need platform testing.
 
 ## Install
 
-1. Install QGIS 3 and [GEHistoricalImagery 0.7.1](https://github.com/Mbucari/GEHistoricalImagery/releases) for your operating system. Keep the executable with its supporting files.
-2. Install `historical_imagery_browser.zip` using **Plugins → Manage and Install Plugins → Install from ZIP**.
+1. Install QGIS 3.22 or newer (QGIS 3.x only) and [GEHistoricalImagery 0.7.1](https://github.com/Mbucari/GEHistoricalImagery/releases) for your operating system. Keep the executable with its supporting files.
+2. After QGIS approval, install **Historical Imagery Browser** from **Plugins → Manage and Install Plugins**. To install from a ZIP instead, download `historical_imagery_browser.zip` from the GitHub release or build it with `python package_plugin.py`, then use **Install from ZIP**.
 3. Enable the plugin. When replacing an older version, restart QGIS to reload all modules.
 4. Open **Plugins → Historical Imagery → Historical Imagery**.
 5. In **Advanced**, browse to the executable. Linux/macOS require executable permission.
@@ -125,7 +125,9 @@ failure and then checks lossless output pixels, georeferencing and CRS.
 
 ## Development and publication
 
-See `PUBLISHING.md` in the repository root for packaging and publication steps.
+See `PUBLISHING.md` for local build checks and the QGIS Plugins upload steps.
+`python package_plugin.py` validates metadata, icon, license and package layout
+before it writes `dist/historical_imagery_browser.zip`.
 The repository contains offline QGIS integration checks in `tests/`. They cover
 command options, date semantics, drawn geometry, KML holes, TIFF conversion,
 georeferencing, coverage, cancellation, and zero-exit-code errors. Live provider

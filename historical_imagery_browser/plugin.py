@@ -14,7 +14,7 @@ class HistoricalImageryBrowser:
         self.dock = None
 
     def initGui(self):
-        self.action = QAction(QIcon(str(Path(__file__).parent / "icon.svg")), "Historical Imagery", self.iface.mainWindow())
+        self.action = QAction(QIcon(str(Path(__file__).parent / "icon.png")), "Historical Imagery", self.iface.mainWindow())
         self.action.setToolTip("Browse Google Earth and Esri Wayback historical imagery")
         self.action.triggered.connect(self.open_dock)
         self.iface.addToolBarIcon(self.action)

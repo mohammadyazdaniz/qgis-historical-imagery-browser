@@ -4,7 +4,8 @@ import datetime
 import json
 import math
 import re
-import xml.etree.ElementTree as ET
+# ElementTree only builds KML text; it never parses XML.
+import xml.etree.ElementTree as ET  # nosec B405
 
 DEFAULT_TIFF_OPTIONS = 'COMPRESS=DEFLATE;PHOTOMETRIC=RGB;TILED=YES;BIGTIFF=IF_SAFER'
 

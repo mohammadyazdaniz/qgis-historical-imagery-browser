@@ -14,6 +14,7 @@ GEHistoricalImagery.exe
 *.jpg
 *.jpeg
 *.png
+!historical_imagery_browser/icon.png
 *.tif
 *.tiff
 *.jgw

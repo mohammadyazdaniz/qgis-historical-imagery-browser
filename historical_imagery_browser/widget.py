@@ -22,6 +22,7 @@ from qgis.core import (
 )
 from qgis.gui import QgsProjectionSelectionWidget, QgsRubberBand
 
+from . import __version__
 from .commands import DEFAULT_TIFF_OPTIONS, build_command, creation_options, dates_from_text, estimate_tiles, parse_dates, write_kml
 from .map_tools import AreaMapTool
 from .processing import PrepareTilesTask
@@ -208,7 +209,7 @@ class ImageryDock(QWidget):
         advanced.addStretch()
 
         about = self._page('About')
-        description = QLabel('Historical Imagery Browser 0.4.1 (experimental)\n\nIndependent QGIS 3 interface for GEHistoricalImagery by Mbucari and contributors. Install GEHistoricalImagery 0.7.1 separately. No API key is collected. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
+        description = QLabel(f'Historical Imagery Browser {__version__} (experimental)\n\nIndependent QGIS 3 interface for GEHistoricalImagery by Mbucari and contributors. Install GEHistoricalImagery 0.7.1 separately. No API key is collected. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
         description.setWordWrap(True)
         about.addWidget(description)
         link = QLabel('<a href="https://github.com/Mbucari/GEHistoricalImagery">GEHistoricalImagery upstream repository</a>')
@@ -482,7 +483,7 @@ class ImageryDock(QWidget):
             args = build_command(options, region, cli_output)
             bounds = self.geometry.boundingBox()
             estimate = estimate_tiles((bounds.yMinimum(), bounds.xMinimum(), bounds.yMaximum(), bounds.xMaximum()), options['zoom'], options['provider'])
-            manifest = {'plugin_version': '0.4.1', 'executable': executable, 'arguments': args, 'options': options,
+            manifest = {'plugin_version': __version__, 'executable': executable, 'arguments': args, 'options': options,
                         'tile_bbox_estimate': estimate, 'status': 'started', 'upstream': 'https://github.com/Mbucari/GEHistoricalImagery'}
             (folder / 'export.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
             job = {'mode': 'export', 'options': options, 'folder': folder, 'source': source,

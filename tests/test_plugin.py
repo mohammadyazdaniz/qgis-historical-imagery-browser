@@ -1,12 +1,14 @@
 """Offline integration checks; no imagery or external service requests."""
 import json
+import os
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from qgis.PyQt.QtCore import QPoint, Qt
+from qgis.PyQt.QtCore import QPoint, Qt, QProcess
 from qgis.PyQt.QtWidgets import QMainWindow
 from qgis.core import QgsApplication, QgsCoordinateReferenceSystem, QgsGeometry, QgsProject, QgsRectangle
 from qgis.gui import QgsMapCanvas
@@ -63,6 +65,13 @@ class PluginChecks(unittest.TestCase):
         path.write_text('#!/usr/bin/python3\n' + body)
         path.chmod(0o755)
         self.widget.tool_path.setText(str(path))
+        if os.name == 'nt':
+            class PythonProcess(QProcess):
+                def start(self, executable, args):
+                    super().start(sys.executable, [executable] + args)
+            process_patch = patch('historical_imagery_browser.widget.QProcess', PythonProcess)
+            process_patch.start()
+            self.addCleanup(process_patch.stop)
 
     def test_export_arguments(self):
         opts = self.widget._options()
