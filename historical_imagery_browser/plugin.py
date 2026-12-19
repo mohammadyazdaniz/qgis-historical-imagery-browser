@@ -25,7 +25,7 @@ class HistoricalImageryBrowser:
             self.dock = QDockWidget("Historical Imagery", self.iface.mainWindow())
             self.dock.setObjectName("HistoricalImageryBrowserDock")
             self.dock.setWidget(ImageryDock(self.iface, self.dock))
-            self.iface.addDockWidget(Qt.LeftDockWidgetArea, self.dock)
+            self.iface.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
         self.dock.show()
         self.dock.raise_()
 

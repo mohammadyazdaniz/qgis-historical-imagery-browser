@@ -47,8 +47,10 @@ def write_kml(path, polygons):
     """polygons = list of polygons, each a list of closed lon/lat rings."""
     ns = 'http://www.opengis.net/kml/2.2'
     ET.register_namespace('', ns)
+
     def tag(name):
         return '{%s}%s' % (ns, name)
+
     root = ET.Element(tag('kml'))
     document = ET.SubElement(root, tag('Document'))
     placemark = ET.SubElement(document, tag('Placemark'))
@@ -66,8 +68,10 @@ def write_kml(path, polygons):
 def estimate_tiles(bounds, zoom, provider):
     south, west, north, east = bounds
     n = 1 << zoom
+
     def x(lon):
         return max(0, min(n - 1, int((lon + 180) / 360 * n)))
+
     def y(lat):
         if provider == 'TM':
             return max(0, min(n - 1, int((lat + 180) / 360 * n)))

@@ -9,7 +9,7 @@ from .commands import tiff_creation_options
 
 class PrepareTilesTask(QgsTask):
     def __init__(self, folder, source_folder, options):
-        super().__init__('Prepare imagery tiles and coverage', QgsTask.CanCancel)
+        super().__init__('Prepare imagery tiles and coverage', QgsTask.Flag.CanCancel)
         self.folder = Path(folder)
         self.source_folder = Path(source_folder)
         self.options = dict(options)
@@ -51,7 +51,8 @@ class PrepareTilesTask(QgsTask):
                     if self.options['format'] == 'tiff_tiles':
                         output = self.folder / (path.stem + '.tif')
                         partial = output.with_suffix('.part.tif')
-                        converted = gdal.Translate(str(partial), ds, format='GTiff',
+                        converted = gdal.Translate(
+                            str(partial), ds, format='GTiff',
                             outputSRS=self.options['crs'], creationOptions=creation_options)
                         if converted is None:
                             raise ValueError(f'TIFF conversion failed for {path.name}')
@@ -76,7 +77,8 @@ class PrepareTilesTask(QgsTask):
             temporary_coverage.replace(self.coverage_path)
             if self.isCanceled():
                 return False
-            vrt = gdal.BuildVRT(str(self.vrt_path), files,
+            vrt = gdal.BuildVRT(
+                str(self.vrt_path), files,
                 options=gdal.BuildVRTOptions(outputSRS=self.options['crs']))
             if vrt is None:
                 raise ValueError('Could not build the display mosaic. Individual tiles and coverage remain available.')

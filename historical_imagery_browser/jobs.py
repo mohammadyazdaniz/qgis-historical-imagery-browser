@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Background jobs implementing info, availability, mosaic and tile exports."""
 import concurrent.futures
+import contextlib
 import datetime
-import json
 import os
 import sqlite3
 import threading
@@ -66,7 +66,7 @@ class JobContext:
         try:
             self.progress_callback(max(0.0, min(1.0, float(fraction))))
         except Exception:  # noqa: BLE001 - progress failures are not fatal
-            pass
+            return
 
     def http_client(self):
         with self._http_lock:
@@ -225,10 +225,8 @@ def _availability_dates(options):
 def _write_availability(staging_path, provider, zoom, features):
     staging = Path(staging_path)
     if staging.exists():
-        try:
+        with contextlib.suppress(OSError):
             staging.unlink()
-        except OSError:
-            pass
     driver = ogr.GetDriverByName('GeoJSON')
     if driver is None:
         raise RuntimeError('GDAL GeoJSON driver is not available.')
@@ -493,10 +491,8 @@ def jpeg_to_array(data, expected_size=TILE_SIZE):
         return np.ascontiguousarray(array)
     finally:
         dataset = None
-        try:
+        with contextlib.suppress(RuntimeError):
             gdal.Unlink(mem_path)
-        except RuntimeError:
-            pass
 
 
 def resize_tile_array(array, got_tile, target_tile):
@@ -769,14 +765,17 @@ class MosaicJob:
             if options.get('layer_dates'):
                 selected_layer = self._select_layer(wayback, desired, match)
                 ctx.log(f'Using Wayback layer {selected_layer.title}')
-                worker = lambda tile: _esri_mosaic_layer_worker(
-                    ctx, wayback, tile, selected_layer)
+
+                def worker(tile):
+                    return _esri_mosaic_layer_worker(ctx, wayback, tile, selected_layer)
             else:
-                worker = lambda tile: _esri_mosaic_capture_worker(
-                    ctx, wayback, tile, desired, match)
+                def worker(tile):
+                    return _esri_mosaic_capture_worker(ctx, wayback, tile, desired, match)
         else:
             root = DbRoot.load(http)
-            worker = lambda tile: _tm_mosaic_worker(ctx, root, tile, desired, match)
+
+            def worker(tile):
+                return _tm_mosaic_worker(ctx, root, tile, desired, match)
 
         image = np.zeros((height, width, 3), dtype=np.uint8)
         placed = np.zeros((height, width), dtype=bool)
@@ -1093,14 +1092,17 @@ class TilesJob:
                 if options.get('layer_dates'):
                     selected_layer = self._select_layer(wayback, desired, match)
                     ctx.log(f'Using Wayback layer {selected_layer.title}')
-                    worker = lambda tile: _esri_dump_layer_worker(
-                        ctx, wayback, tile, selected_layer)
+
+                    def worker(tile):
+                        return _esri_dump_layer_worker(ctx, wayback, tile, selected_layer)
                 else:
-                    worker = lambda tile: _esri_dump_capture_worker(
-                        ctx, wayback, tile, desired, match)
+                    def worker(tile):
+                        return _esri_dump_capture_worker(ctx, wayback, tile, desired, match)
             else:
                 root = DbRoot.load(http)
-                worker = lambda tile: _tm_dump_worker(ctx, root, tile, desired, match)
+
+                def worker(tile):
+                    return _tm_dump_worker(ctx, root, tile, desired, match)
 
             for result in iter_parallel(ctx, tiles, worker):
                 processed += 1
@@ -1152,7 +1154,6 @@ class TilesJob:
 
 
 def _warp_tile_to_jpeg(raw, tile, source_epsg, target_crs, target_path):
-    import numpy as np
     array = jpeg_to_array(raw)
     memory = gdal.GetDriverByName('MEM').Create('', TILE_SIZE, TILE_SIZE, 3, gdal.GDT_Byte)
     if memory is None:
@@ -1180,7 +1181,5 @@ def _warp_tile_to_jpeg(raw, tile, source_epsg, target_crs, target_path):
     finally:
         memory = None
         if temp.exists():
-            try:
+            with contextlib.suppress(OSError):
                 temp.unlink()
-            except OSError:
-                pass

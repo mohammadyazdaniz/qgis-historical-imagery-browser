@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Esri World Imagery Wayback protocol port (from GEHistoricalImagery)."""
+import contextlib
 import datetime
 import json
 from dataclasses import dataclass
@@ -215,6 +216,10 @@ class WayBack:
         layers, by_id = parse_capabilities(raw)
         return cls(http, layers, by_id)
 
+    def _delete_cached(self, url, body=None):
+        with contextlib.suppress(Exception):
+            self.http.delete(url, body)
+
     def _get_json(self, url):
         try:
             raw = self.http.get(url)
@@ -223,10 +228,7 @@ class WayBack:
                 raise ValueError('Expected a JSON object.')
             return data
         except Exception:  # noqa: BLE001 - invalid JSON or transport failures
-            try:
-                self.http.delete(url)
-            except Exception:  # noqa: BLE001
-                pass
+            self._delete_cached(url)
             return None
 
     def get_date(self, layer, tile):
@@ -242,7 +244,7 @@ class WayBack:
                         return datetime.datetime.fromtimestamp(
                             int(millis) / 1000.0, datetime.timezone.utc).date()
             except (KeyError, IndexError, TypeError, ValueError, OverflowError, OSError):
-                pass
+                return layer.date
         return layer.date
 
     def get_dates(self, tile):
@@ -286,10 +288,7 @@ class WayBack:
                 raise ValueError('Esri query error.')
             return data
         except Exception:  # noqa: BLE001 - invalid JSON or transport failures
-            try:
-                self.http.delete(url, form_body(params))
-            except Exception:  # noqa: BLE001
-                pass
+            self._delete_cached(url, form_body(params))
             return None
 
     def _get_features(self, query_url, params):
@@ -380,9 +379,6 @@ class WayBack:
             intersection = aoi_3857.Intersection(geometry)
             trimmed = _trim_to_multipolygon(intersection)
         except Exception:  # noqa: BLE001 - delete cached bad response and continue
-            try:
-                self.http.delete(date_on_layer.query_url, form_body(params))
-            except Exception:  # noqa: BLE001
-                pass
+            self._delete_cached(date_on_layer.query_url, form_body(params))
             return None
         return trimmed

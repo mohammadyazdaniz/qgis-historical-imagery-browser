@@ -10,7 +10,7 @@ class JobTask(QgsTask):
     logMessage = pyqtSignal(str)
 
     def __init__(self, job, ctx=None):
-        super().__init__('Historical Imagery Browser job', QgsTask.CanCancel)
+        super().__init__('Historical Imagery Browser job', QgsTask.Flag.CanCancel)
         self.job = job
         self.ctx = ctx or JobContext()
         self.result = None
@@ -21,7 +21,7 @@ class JobTask(QgsTask):
         try:
             self.setProgress(max(0.0, min(1.0, float(fraction))) * 100.0)
         except Exception:  # noqa: BLE001 - ignore progress updates during teardown
-            pass
+            return
 
     def run(self):
         self.ctx.cancel_check = self.isCanceled

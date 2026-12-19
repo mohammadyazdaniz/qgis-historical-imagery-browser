@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """HTTP client with optional memory/disk caching and injectable transport."""
+import contextlib
 import gzip
 import hashlib
 import os
@@ -10,7 +11,7 @@ import urllib.request
 import zlib
 from collections import OrderedDict
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from . import __version__
 
@@ -32,9 +33,13 @@ def form_body(params):
 
 
 def _urllib_fetch(method, url, body, headers, timeout):
+    parsed_url = urlparse(url)
+    if parsed_url.scheme not in ('http', 'https'):
+        raise NetworkError(f'Unsupported URL scheme for {url}')
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        # Only HTTP(S) URLs pass the scheme check above.
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             data = response.read()
             encoding = (response.headers.get('Content-Encoding') or '').strip().lower()
     except urllib.error.HTTPError as exc:
@@ -112,10 +117,8 @@ class HttpClient:
         try:
             stat = path.stat()
             if max_age is not None and time.time() - stat.st_mtime > max_age:
-                try:
+                with contextlib.suppress(OSError):
                     path.unlink()
-                except OSError:
-                    pass
                 return None
             data = path.read_bytes()
         except OSError:
@@ -135,10 +138,8 @@ class HttpClient:
                 temp.write_bytes(data)
                 os.replace(temp, path)
             except OSError:
-                try:
+                with contextlib.suppress(OSError):
                     temp.unlink()
-                except OSError:
-                    pass
 
     def _cached(self, method, url, body, max_age):
         key = _cache_key(method, url, body)
@@ -196,7 +197,5 @@ class HttpClient:
             self._memory.pop(key, None)
         path = self._disk_path(key)
         if path is not None:
-            try:
+            with contextlib.suppress(OSError):
                 path.unlink()
-            except OSError:
-                pass

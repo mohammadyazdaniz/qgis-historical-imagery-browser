@@ -14,20 +14,20 @@ class AreaMapTool(QgsMapTool):
         self.rectangle = rectangle
         self.points = []
         self.press_position = None
-        self.band = QgsRubberBand(canvas, QgsWkbTypes.PolygonGeometry)
+        self.band = QgsRubberBand(canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
         self.band.setColor(QColor(28, 140, 230, 70))
         self.band.setStrokeColor(QColor(28, 140, 230))
         self.band.setWidth(2)
-        self.setCursor(Qt.CrossCursor)
+        self.setCursor(Qt.CursorShape.CrossCursor)
 
     def canvasPressEvent(self, event):
-        if event.button() == Qt.RightButton:
+        if event.button() == Qt.MouseButton.RightButton:
             if self.rectangle or len(self.points) < 3:
                 self.canceled.emit()
             else:
                 self.geometryReady.emit(self._geometry(self.points))
             return
-        if event.button() != Qt.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
             return
         point = QgsPointXY(self.toMapCoordinates(event.pos()))
         if self.rectangle and self.points:
@@ -38,7 +38,7 @@ class AreaMapTool(QgsMapTool):
             self._preview(point)
 
     def canvasReleaseEvent(self, event):
-        if self.rectangle and self.points and event.button() == Qt.LeftButton and self.press_position is not None:
+        if self.rectangle and self.points and event.button() == Qt.MouseButton.LeftButton and self.press_position is not None:
             if (event.pos() - self.press_position).manhattanLength() > 4:
                 self._finish_rectangle(QgsPointXY(self.toMapCoordinates(event.pos())))
 
@@ -47,13 +47,13 @@ class AreaMapTool(QgsMapTool):
             self._preview(QgsPointXY(self.toMapCoordinates(event.pos())))
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
+        if event.key() == Qt.Key.Key_Escape:
             self.canceled.emit()
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and not self.rectangle and len(self.points) >= 3:
+        elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not self.rectangle and len(self.points) >= 3:
             self.geometryReady.emit(self._geometry(self.points))
-        elif event.key() in (Qt.Key_Backspace, Qt.Key_Delete) and self.points:
+        elif event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete) and self.points:
             self.points.pop()
-            self.band.reset(QgsWkbTypes.PolygonGeometry)
+            self.band.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
             if self.points:
                 self._preview(self.points[-1])
 
@@ -71,7 +71,7 @@ class AreaMapTool(QgsMapTool):
         self.band.setToGeometry(geometry, None)
 
     def deactivate(self):
-        self.band.reset(QgsWkbTypes.PolygonGeometry)
+        self.band.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
         super().deactivate()
 
     def dispose(self):

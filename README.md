@@ -7,7 +7,7 @@ built-in Python port of the protocol logic from
 [GEHistoricalImagery](https://github.com/Mbucari/GEHistoricalImagery) by Mbucari and
 contributors. No separate executable, pip packages, or API key are required.
 
-Version **0.5.0**, experimental. QGIS **3.22–3.x** (tested with QGIS 3.44.7 on
+Version **0.5.1**, experimental. QGIS **3.22–3.x** (tested with QGIS 3.44.7 on
 Windows). QGIS 4 is not currently supported. Only QGIS's bundled Python, PyQt, GDAL
 bindings (`osgeo`) and NumPy are used.
 

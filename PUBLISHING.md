@@ -2,7 +2,7 @@
 
 Repository: https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
 
-The repository is public and the metadata links point to it. Version **0.5.0** is
+The repository is public and the metadata links point to it. Version **0.5.1** is
 marked experimental. Uploading `dist/historical_imagery_browser.zip` to
 [QGIS Plugins](https://plugins.qgis.org/plugins/add/) is the remaining manual step;
 it needs the maintainer's plugins.qgis.org account.
@@ -83,7 +83,7 @@ files and release ZIPs are not packaged.
    `historical_imagery_browser/metadata.txt` (add a changelog entry),
    `historical_imagery_browser/__init__.py` (`__version__`) and `README.md`.
    QGIS Plugins does not accept the same version number twice.
-5. Commit the changes and create a GitHub release tag such as `v0.5.0`. Attach the
+5. Commit the changes and create a GitHub release tag such as `v0.5.1`. Attach the
    same ZIP to the release. Keep the source code public. Do not push `dist/`.
 
 ## Upload to QGIS Plugins

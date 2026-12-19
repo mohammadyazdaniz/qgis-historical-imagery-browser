@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import contextlib
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -42,7 +43,7 @@ class ImageryDock(QWidget):
         self.canceled = False
         self.http_fetch = None  # Injectable transport for offline tests.
         self.log_file = None
-        self.band = QgsRubberBand(iface.mapCanvas(), QgsWkbTypes.PolygonGeometry)
+        self.band = QgsRubberBand(iface.mapCanvas(), QgsWkbTypes.GeometryType.PolygonGeometry)
         self.band.setColor(QColor(28, 140, 230, 45))
         self.band.setStrokeColor(QColor(28, 140, 230))
         self.band.setWidth(2)
@@ -86,7 +87,7 @@ class ImageryDock(QWidget):
         self._button(area, 'Load GeoJSON / KML / polygon file…', self._load_boundary)
         self._button(area, 'Use current map extent', self._use_canvas_extent)
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.south, self.west = QLineEdit('52.3448'), QLineEdit('4.9167')
         self.north, self.east = QLineEdit('52.3456'), QLineEdit('4.9177')
         for label, field in zip(('South (lat)', 'West (lon)', 'North (lat)', 'East (lon)'),
@@ -99,7 +100,7 @@ class ImageryDock(QWidget):
 
         imagery = self._page('Imagery')
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.provider = QComboBox()
         self.provider.addItem('Google Earth Time Machine', 'TM')
         self.provider.addItem('Esri World Imagery Wayback', 'Wayback')
@@ -118,14 +119,14 @@ class ImageryDock(QWidget):
         imagery.addWidget(self.source_note)
         self._button(imagery, 'Find dates inside selected area', self._find_dates)
         self.date_list = QListWidget()
-        self.date_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.date_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.date_list.setMinimumHeight(120)
         self.date_list.itemSelectionChanged.connect(self._choose_dates)
         imagery.addWidget(self.date_list)
         self.dates = QLineEdit('2024-09-21')
         self.dates.setPlaceholderText('YYYY-MM-DD, YYYY-MM-DD …')
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         form.addRow('Requested dates', self.dates)
         self.match = QComboBox()
         for label, value in [('Exact only (skip unavailable)', 'Exact'), ('Nearest available', 'Closest'),
@@ -140,7 +141,7 @@ class ImageryDock(QWidget):
 
         export = self._page('Export')
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.export_format = QComboBox()
         self.export_format.addItem('One GeoTIFF mosaic (.tif)', 'mosaic')
         self.export_format.addItem('JPEG tiles + world files (.jpg + .jgw)', 'jpeg_tiles')
@@ -169,7 +170,7 @@ class ImageryDock(QWidget):
 
         advanced = self._page('Advanced')
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.parallel = QSpinBox()
         self.parallel.setRange(1, 64)
         self.parallel.setValue(3)
@@ -298,7 +299,7 @@ class ImageryDock(QWidget):
         try:
             geometry = QgsGeometry(geometry)
             geometry.convertToStraightSegment()
-            if geometry.type() != QgsWkbTypes.PolygonGeometry or geometry.isEmpty() or not geometry.isGeosValid():
+            if geometry.type() != QgsWkbTypes.GeometryType.PolygonGeometry or geometry.isEmpty() or not geometry.isGeosValid():
                 raise ValueError('Use a valid polygon with at least three vertices and no self-intersections.')
             geometry.transform(QgsCoordinateTransform(crs, QgsCoordinateReferenceSystem('EPSG:4326'), QgsProject.instance()))
             bounds = geometry.boundingBox()
@@ -315,7 +316,7 @@ class ImageryDock(QWidget):
             self._error(exc)
 
     def _show_area(self):
-        self.band.reset(QgsWkbTypes.PolygonGeometry)
+        self.band.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
         if self.geometry is not None:
             geometry = QgsGeometry(self.geometry)
             geometry.transform(QgsCoordinateTransform(QgsCoordinateReferenceSystem('EPSG:4326'), self.iface.mapCanvas().mapSettings().destinationCrs(), QgsProject.instance()))
@@ -324,7 +325,7 @@ class ImageryDock(QWidget):
     def _clear_area(self):
         self._stop_drawing()
         self.geometry = None
-        self.band.reset(QgsWkbTypes.PolygonGeometry)
+        self.band.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
         self.area_label.setText('No area selected.')
         self._invalidate_dates()
 
@@ -342,7 +343,7 @@ class ImageryDock(QWidget):
 
     def _selected_polygons(self):
         layer = self.iface.activeLayer()
-        if not isinstance(layer, QgsVectorLayer) or layer.geometryType() != QgsWkbTypes.PolygonGeometry or not layer.selectedFeatureCount():
+        if not isinstance(layer, QgsVectorLayer) or layer.geometryType() != QgsWkbTypes.GeometryType.PolygonGeometry or not layer.selectedFeatureCount():
             self._error('Select one or more polygon features in the active vector layer first.')
             return
         self._set_area(QgsGeometry.unaryUnion([f.geometry() for f in layer.getSelectedFeatures()]), layer.crs())
@@ -351,7 +352,7 @@ class ImageryDock(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, 'Open polygon boundary', '', 'Polygon files (*.geojson *.json *.kml *.kmz *.gpkg *.shp);;All files (*)')
         if path:
             layer = QgsVectorLayer(path, 'Boundary', 'ogr')
-            if not layer.isValid() or layer.geometryType() != QgsWkbTypes.PolygonGeometry or not layer.crs().isValid():
+            if not layer.isValid() or layer.geometryType() != QgsWkbTypes.GeometryType.PolygonGeometry or not layer.crs().isValid():
                 self._error('Could not open a polygon layer with a valid CRS. For a multi-layer GeoPackage, load it in QGIS and use selected polygons.')
                 return
             self._set_area(QgsGeometry.unaryUnion([f.geometry() for f in layer.getFeatures()]), layer.crs())
@@ -406,7 +407,7 @@ class ImageryDock(QWidget):
             dates = parse_dates(self.last_info, self.provider.currentData() == 'Wayback' and self.date_kind.currentData())
             for date, source in dates:
                 item = QListWidgetItem(f"{date.replace('/', '-')}  {source}")
-                item.setData(Qt.UserRole, date.replace('/', '-'))
+                item.setData(Qt.ItemDataRole.UserRole, date.replace('/', '-'))
                 self.date_list.addItem(item)
             self.status.setText(f'{len(dates)} dates returned at the sampled point.' if dates else 'No dates of this type returned. Try capture dates or enter a known date manually.')
             return True
@@ -417,7 +418,7 @@ class ImageryDock(QWidget):
     def _choose_dates(self):
         items = self.date_list.selectedItems()
         if items:
-            self.dates.setText(', '.join(item.data(Qt.UserRole) for item in items))
+            self.dates.setText(', '.join(item.data(Qt.ItemDataRole.UserRole) for item in items))
 
     def _availability(self):
         try:
@@ -504,10 +505,8 @@ class ImageryDock(QWidget):
         self.log.clear()
         self.log.appendPlainText(f'Historical Imagery Browser {__version__}')
         if self.log_file:
-            try:
+            with contextlib.suppress(OSError):
                 self.log_file.close()
-            except OSError:
-                pass
             self.log_file = None
         if job.get('folder'):
             self.log_file = (job['folder'] / 'download.log').open('w', encoding='utf-8')
@@ -530,11 +529,9 @@ class ImageryDock(QWidget):
         if not text:
             return
         if self.log_file:
-            try:
+            with contextlib.suppress(OSError):
                 self.log_file.write(text + '\n')
                 self.log_file.flush()
-            except OSError:
-                pass
         self.log.appendPlainText(text.replace('\r', '\n'))
 
     def _task_progress(self, value):
@@ -562,10 +559,8 @@ class ImageryDock(QWidget):
         error = getattr(task, 'error', None)
         canceled = bool(getattr(task, 'canceled', False))
         if self.log_file:
-            try:
+            with contextlib.suppress(OSError):
                 self.log_file.close()
-            except OSError:
-                pass
             self.log_file = None
         try:
             self._handle_job_finished(reported_success, result, error, canceled)
@@ -719,7 +714,7 @@ class ImageryDock(QWidget):
         layer = QgsVectorLayer(str(path), title, 'ogr')
         if not layer.isValid():
             return False
-        if coverage and layer.geometryType() == QgsWkbTypes.PolygonGeometry:
+        if coverage and layer.geometryType() == QgsWkbTypes.GeometryType.PolygonGeometry:
             layer.renderer().setSymbol(QgsFillSymbol.createSimple({'color': '25,170,120,60', 'outline_style': 'no'}))
         self._add_layer(layer)
         return True
@@ -735,10 +730,8 @@ class ImageryDock(QWidget):
         self.canceled = True
         for task in (self.job_task, self.task):
             if task is not None:
-                try:
+                with contextlib.suppress(RuntimeError):
                     task.cancel()
-                except RuntimeError:
-                    pass
         self.status.setText('Stopping; saved files will be retained…')
 
     def shutdown(self):
@@ -748,24 +741,18 @@ class ImageryDock(QWidget):
         for task in (self.job_task, self.task):
             if task is None:
                 continue
-            try:
+            with contextlib.suppress(RuntimeError):
                 task.cancel()
-            except RuntimeError:
-                pass
             for signal_name in ('logMessage', 'progressChanged', 'taskCompleted', 'taskTerminated'):
                 signal = getattr(task, signal_name, None)
                 if signal is not None:
-                    try:
+                    with contextlib.suppress(TypeError, RuntimeError):
                         signal.disconnect()
-                    except (TypeError, RuntimeError):
-                        pass
         self.job_task = None
         self.task = None
         if getattr(self, 'log_file', None):
-            try:
+            with contextlib.suppress(OSError):
                 self.log_file.close()
-            except OSError:
-                pass
             self.log_file = None
         self.iface.mapCanvas().destinationCrsChanged.disconnect(self._show_area)
         self.iface.mapCanvas().scene().removeItem(self.band)
