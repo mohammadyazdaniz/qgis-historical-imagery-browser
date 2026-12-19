@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import json
-import os
-import re
-import shutil
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from qgis.PyQt.QtCore import QProcess, QSettings, Qt, QTimer
+from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
@@ -23,26 +19,29 @@ from qgis.core import (
 from qgis.gui import QgsProjectionSelectionWidget, QgsRubberBand
 
 from . import __version__
-from .commands import DEFAULT_TIFF_OPTIONS, build_command, creation_options, dates_from_text, estimate_tiles, parse_dates, write_kml
+from .commands import DEFAULT_TIFF_OPTIONS, creation_options, dates_from_text, estimate_tiles, parse_dates, write_kml
+from .geo import world_file_path
+from .jobs import AvailabilityJob, InfoJob, JobContext, MosaicJob, TilesJob
 from .map_tools import AreaMapTool
 from .processing import PrepareTilesTask
-
-SETTINGS_KEY = 'HistoricalImageryBrowser/gehiPath'
+from .tasks import JobTask
 
 
 class ImageryDock(QWidget):
     def __init__(self, iface, parent=None):
         super().__init__(parent)
         self.iface = iface
-        self.process = None
         self.task = None
+        self.job_task = None
         self.job = None
         self.geometry = None  # Stored in EPSG:4326, independently of canvas CRS.
         self.draw_tool = None
         self.previous_tool = None
         self.last_info = None
         self.closing = False
-        self.temp = TemporaryDirectory(prefix='historical-imagery-')
+        self.canceled = False
+        self.http_fetch = None  # Injectable transport for offline tests.
+        self.log_file = None
         self.band = QgsRubberBand(iface.mapCanvas(), QgsWkbTypes.PolygonGeometry)
         self.band.setColor(QColor(28, 140, 230, 45))
         self.band.setStrokeColor(QColor(28, 140, 230))
@@ -52,7 +51,6 @@ class ImageryDock(QWidget):
         self.timer.timeout.connect(self._update_saved_count)
         self._build_ui()
         self.iface.mapCanvas().destinationCrsChanged.connect(self._show_area)
-        self._default_tool_path()
 
     def _page(self, title):
         content = QWidget()
@@ -172,18 +170,11 @@ class ImageryDock(QWidget):
         advanced = self._page('Advanced')
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
-        self.tool_path = QLineEdit()
-        self.tool_path.setPlaceholderText('GEHistoricalImagery executable (installed separately)')
-        form.addRow('Executable', self.tool_path)
-        advanced.addLayout(form)
-        self._button(advanced, 'Browse executable…', self._browse_tool)
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.parallel = QSpinBox()
         self.parallel.setRange(1, 64)
         self.parallel.setValue(3)
         form.addRow('Parallel downloads', self.parallel)
-        self.cache = QCheckBox('Use GEHistoricalImagery cache')
+        self.cache = QCheckBox('Cache protocol responses and tiles in the QGIS profile')
         self.cache.setChecked(True)
         form.addRow(self.cache)
         self.db = QCheckBox('Save tile metadata to SQLite')
@@ -209,7 +200,7 @@ class ImageryDock(QWidget):
         advanced.addStretch()
 
         about = self._page('About')
-        description = QLabel(f'Historical Imagery Browser {__version__} (experimental)\n\nIndependent QGIS 3 interface for GEHistoricalImagery by Mbucari and contributors. Install GEHistoricalImagery 0.7.1 separately. No API key is collected. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
+        description = QLabel(f'Historical Imagery Browser {__version__} (experimental)\n\nIndependent QGIS 3 plugin with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable or API key is required. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
         description.setWordWrap(True)
         about.addWidget(description)
         link = QLabel('<a href="https://github.com/Mbucari/GEHistoricalImagery">GEHistoricalImagery upstream repository</a>')
@@ -226,7 +217,7 @@ class ImageryDock(QWidget):
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         root.addWidget(self.progress)
-        self.status = QLabel('Choose or draw an area. No API key is collected.')
+        self.status = QLabel('Choose or draw an area. No separate executable or API key is needed.')
         self.status.setWordWrap(True)
         root.addWidget(self.status)
         self.log = QPlainTextEdit()
@@ -270,18 +261,6 @@ class ImageryDock(QWidget):
         self.db.setEnabled(kind != 'mosaic')
         for widget in (self.scale, self.offset_x, self.offset_y, self.scale_first):
             widget.setEnabled(kind == 'mosaic')
-
-    def _default_tool_path(self):
-        for path in (QSettings().value(SETTINGS_KEY, ''), str(Path(__file__).resolve().parent.parent / 'GEHistoricalImagery'), shutil.which('GEHistoricalImagery'), shutil.which('GEHistoricalImagery.exe')):
-            if path and Path(path).is_file():
-                self.tool_path.setText(path)
-                break
-
-    def _browse_tool(self):
-        path, _ = QFileDialog.getOpenFileName(self, 'Select GEHistoricalImagery executable', self.tool_path.text())
-        if path:
-            self.tool_path.setText(path)
-            QSettings().setValue(SETTINGS_KEY, path)
 
     def _error(self, exc):
         self.status.setText(str(exc))
@@ -399,20 +378,30 @@ class ImageryDock(QWidget):
                 'add_coverage': self.add_coverage.isChecked(), 'complete': self.complete.isChecked(),
                 'min-date': self.minimum_date.text().strip(), 'max-date': self.maximum_date.text().strip()}
 
+    def _cache_dir(self, options):
+        if not options.get('cache', True):
+            return None
+        return Path(QgsApplication.qgisSettingsDirPath()) / 'historical_imagery_browser' / 'cache'
+
+    def _context(self, options):
+        return JobContext(workers=options.get('parallel', 3),
+                          cache_dir=self._cache_dir(options), fetch=self.http_fetch)
+
     def _find_dates(self):
         try:
             if self.geometry is None:
                 raise ValueError('Select an area first.')
             point = self.geometry.pointOnSurface().asPoint()
             options = self._options()
-            self._start({'mode': 'info', 'options': options}, build_command(options, None, None, 'info', (point.y(), point.x())))
+            job = {'mode': 'info', 'job': InfoJob(options['provider'], options['zoom'], point.y(), point.x()), 'options': options}
+            self._start_job(job, self._context(options))
         except Exception as exc:
             self._error(exc)
 
     def _refresh_dates(self):
         self.date_list.clear()
         if self.last_info is None:
-            return
+            return True
         try:
             dates = parse_dates(self.last_info, self.provider.currentData() == 'Wayback' and self.date_kind.currentData())
             for date, source in dates:
@@ -437,13 +426,16 @@ class ImageryDock(QWidget):
             options = self._options()
             low, high = options['min-date'], options['max-date']
             if low and high and dates_from_text(low)[0] > dates_from_text(high)[0]:
-                raise ValueError('Availability start date must precede its end date.')
+                raise ValueError('Min date must be less than or equal to max date.')
             output, _ = QFileDialog.getSaveFileName(self, 'Save imagery availability', str(Path.home() / 'imagery_availability.geojson'), 'GeoJSON (*.geojson)')
             if not output:
                 return
-            region = self._region(Path(self.temp.name) / 'availability.kml')
-            staged = Path(output).with_name(f'.availability-{uuid4().hex}.part.geojson')
-            self._start({'mode': 'availability', 'output': output, 'cli_output': staged, 'options': options}, build_command(options, region, staged, 'availability'))
+            output = Path(output)
+            staged = output.with_name(f'.availability-{uuid4().hex}.part.geojson')
+            region_wkt = self.geometry.asWkt()
+            job = {'mode': 'availability', 'job': AvailabilityJob(options, region_wkt, staged),
+                   'output': output, 'staged': staged, 'options': options}
+            self._start_job(job, self._context(options))
         except Exception as exc:
             self._error(exc)
 
@@ -453,7 +445,6 @@ class ImageryDock(QWidget):
             dates_from_text(options['dates'])
             if self.geometry is None:
                 raise ValueError('Select an area first.')
-            executable = self._executable()
             if options['format'] == 'mosaic':
                 output, _ = QFileDialog.getSaveFileName(self, 'Save GeoTIFF', str(Path.home() / 'historical_imagery.tif'), 'GeoTIFF (*.tif)')
                 if not output:
@@ -478,118 +469,114 @@ class ImageryDock(QWidget):
                 output = source
                 if self.db.isChecked():
                     options['dump_db'] = str(folder / 'tile_metadata.sqlite')
-            region = self._region(folder / 'boundary.kml')
-            cli_output = folder / f'imagery-{uuid4().hex}.part.tif' if options['format'] == 'mosaic' else output
-            args = build_command(options, region, cli_output)
+            region_wkt = self.geometry.asWkt()
+            staging = folder / f'imagery-{uuid4().hex}.part.tif' if options['format'] == 'mosaic' else None
             bounds = self.geometry.boundingBox()
             estimate = estimate_tiles((bounds.yMinimum(), bounds.xMinimum(), bounds.yMaximum(), bounds.xMaximum()), options['zoom'], options['provider'])
-            manifest = {'plugin_version': __version__, 'executable': executable, 'arguments': args, 'options': options,
-                        'tile_bbox_estimate': estimate, 'status': 'started', 'upstream': 'https://github.com/Mbucari/GEHistoricalImagery'}
+            manifest_options = dict(options)
+            if options['format'] == 'mosaic':
+                job_object = MosaicJob(options, region_wkt, staging)
+            else:
+                options['source'] = str(source)
+                job_object = TilesJob(options, region_wkt)
+            manifest = {'plugin_version': __version__, 'engine': 'built-in Python port of GEHistoricalImagery',
+                        'options': manifest_options, 'tile_bbox_estimate': estimate, 'status': 'started',
+                        'upstream': 'https://github.com/Mbucari/GEHistoricalImagery'}
             (folder / 'export.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
-            job = {'mode': 'export', 'options': options, 'folder': folder, 'source': source,
-                   'output': output, 'cli_output': cli_output, 'estimate': estimate, 'manifest': manifest}
-            self._start(job, args)
+            job = {'mode': 'export', 'job': job_object, 'options': options, 'folder': folder,
+                   'source': source, 'output': output, 'staging': staging,
+                   'estimate': estimate, 'manifest': manifest}
+            self._start_job(job, self._context(options))
         except Exception as exc:
             self._error(exc)
-
-    def _executable(self):
-        value = self.tool_path.text().strip()
-        path = Path(value).expanduser()
-        if not value or not path.is_file() or (os.name != 'nt' and not os.access(path, os.X_OK)):
-            raise ValueError('Select an executable GEHistoricalImagery program in Advanced.')
-        QSettings().setValue(SETTINGS_KEY, str(path))
-        return str(path.resolve())
 
     def _busy(self, value):
         self.tabs.setEnabled(not value)
         self.download_button.setEnabled(not value)
         self.cancel_button.setEnabled(value)
 
-    def _start(self, job, args):
-        if self.process or self.task:
+    def _start_job(self, job, ctx):
+        if self.job_task or self.task:
             return
-        executable = self._executable()
         self._stop_drawing()
         self.job = job
         self.canceled = False
-        self.cli_error = False
-        self.stdout = ''
-        self.scan_tail = ''
         self.log.clear()
-        self.log.appendPlainText('GEHistoricalImagery ' + ' '.join(args))
-        self.log_file = None
+        self.log.appendPlainText(f'Historical Imagery Browser {__version__}')
+        if self.log_file:
+            try:
+                self.log_file.close()
+            except OSError:
+                pass
+            self.log_file = None
         if job.get('folder'):
             self.log_file = (job['folder'] / 'download.log').open('w', encoding='utf-8')
-        process = QProcess(self)
-        self.process = process
-        process.setWorkingDirectory(str(Path(executable).parent))
-        process.readyReadStandardOutput.connect(lambda: self._read(False))
-        process.readyReadStandardError.connect(lambda: self._read(True))
-        process.finished.connect(self._finished)
-        process.errorOccurred.connect(self._process_error)
+        task = JobTask(job['job'], ctx)
+        self.job_task = task
+        task.logMessage.connect(self._log_message)
+        task.progressChanged.connect(self._task_progress)
+        task.taskCompleted.connect(self._job_succeeded)
+        task.taskTerminated.connect(self._job_terminated)
         self._busy(True)
-        self.progress.setRange(0, 0)
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
         self.progress.setFormat('%p%')
         self.status.setText('Working…')
         self.timer.start()
-        process.start(executable, args)
+        QgsApplication.taskManager().addTask(task)
 
-    def _read(self, stderr):
-        if self.process is None:
-            return
-        raw = self.process.readAllStandardError() if stderr else self.process.readAllStandardOutput()
-        text = bytes(raw).decode('utf-8', errors='replace')
+    def _log_message(self, text):
+        text = str(text)
         if not text:
             return
         if self.log_file:
-            self.log_file.write(text)
-            self.log_file.flush()
-        if not stderr and self.job['mode'] == 'info':
-            self.stdout += text
-        else:
-            clean = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', text).replace('\r', '\n')
-            self.log.appendPlainText(clean[-8000:].strip())
-            percentages = re.findall(r'(\d+(?:\.\d+)?)%', clean)
-            if percentages:
-                self.progress.setRange(0, 100)
-                self.progress.setValue(min(99, int(float(percentages[-1]))))
-        self.scan_tail = (self.scan_tail + text)[-12000:]
-        if re.search(r'An error occurred|System\.[\w.]*Exception:|Unhandled exception', self.scan_tail, re.I):
-            self.cli_error = True
+            try:
+                self.log_file.write(text + '\n')
+                self.log_file.flush()
+            except OSError:
+                pass
+        self.log.appendPlainText(text.replace('\r', '\n'))
+
+    def _task_progress(self, value):
+        self.progress.setRange(0, 100)
+        self.progress.setValue(max(0, min(100, int(value))))
 
     def _update_saved_count(self):
-        if self.job and self.job.get('source') and self.process:
-            count = sum(1 for _ in self.job['source'].glob('*.jpg'))
+        if self.job and self.job.get('source') and self.job_task is not None:
+            count = sum(1 for _ in Path(self.job['source']).glob('*.jpg'))
             self.status.setText(f"Saved {count:,} JPEG tiles; bounding-box estimate {self.job['estimate']:,}. Exact-date gaps may reduce the saved count.")
 
-    def _process_error(self, error):
-        if self.process and error == QProcess.FailedToStart:
-            self.log.appendPlainText(self.process.errorString())
-            self._finished(-1, QProcess.CrashExit)
+    def _job_succeeded(self):
+        self._finalize_job(True)
 
-    def _finished(self, code, exit_status):
+    def _job_terminated(self):
+        self._finalize_job(False)
+
+    def _finalize_job(self, reported_success):
+        task = self.job_task
+        if task is None:
+            return
+        self.job_task = None
+        self.timer.stop()
+        result = getattr(task, 'result', None)
+        error = getattr(task, 'error', None)
+        canceled = bool(getattr(task, 'canceled', False))
+        if self.log_file:
+            try:
+                self.log_file.close()
+            except OSError:
+                pass
+            self.log_file = None
         try:
-            self._handle_finished(code, exit_status)
+            self._handle_job_finished(reported_success, result, error, canceled)
         except Exception as exc:
-            self.timer.stop()
             self.status.setText(f'Could not finalize export: {exc}. Saved files were retained.')
             if self.job and self.job.get('manifest'):
                 self._record('incomplete')
             self._idle(False)
 
-    def _handle_finished(self, code, exit_status):
-        if self.process is None:
-            return
-        self._read(False)
-        self._read(True)
-        process = self.process
-        self.process = None
-        process.deleteLater()
-        self.timer.stop()
-        if self.log_file:
-            self.log_file.close()
-            self.log_file = None
-        failed = self.canceled or self.cli_error or code != 0 or exit_status != QProcess.NormalExit
+    def _handle_job_finished(self, reported_success, result, error, canceled):
+        failed = self.canceled or canceled or bool(error) or not reported_success
         self.job['failed'] = failed
         if self.closing:
             if self.job.get('manifest'):
@@ -597,41 +584,88 @@ class ImageryDock(QWidget):
             return
         mode = self.job['mode']
         if mode == 'info':
-            if not failed:
-                self.last_info = self.stdout
+            if not failed and result is not None:
+                self.last_info = result
                 failed = not self._refresh_dates()
+            elif canceled or self.canceled or error == 'Canceled':
+                self.status.setText('Date lookup canceled.')
+            elif error:
+                self.status.setText(f'Date lookup failed: {error}')
             else:
-                self.status.setText('Date lookup failed or canceled. See the log.')
+                self.status.setText('Date lookup failed. See the log.')
             self._idle(not failed)
         elif mode == 'availability':
-            staged = self.job['cli_output']
-            valid = not failed and staged.is_file() and QgsVectorLayer(str(staged), 'Availability', 'ogr').isValid()
+            staged = self.job['staged']
+            output = self.job['output']
+            valid = False
+            if not failed and staged.is_file():
+                probe = QgsVectorLayer(str(staged), 'Availability', 'ogr')
+                valid = probe.isValid()
+                probe = None
             if valid:
-                staged.replace(self.job['output'])
-            if valid and self._add_vector(self.job['output'], 'Imagery availability'):
+                try:
+                    staged.replace(output)
+                except OSError as exc:
+                    valid = False
+                    error = str(exc)
+            if valid and self._add_vector(output, 'Imagery availability'):
                 self.status.setText('Added availability coverage. Inspect date attributes in the layer.')
                 self._idle(True)
             else:
-                self.status.setText('Availability query failed, was canceled, or returned no readable coverage. See the log.')
+                if error:
+                    self.status.setText(error)
+                else:
+                    self.status.setText('Availability query failed, was canceled, or returned no readable coverage. See the log.')
                 self._idle(False)
         elif self.job['options']['format'] == 'mosaic':
-            staged = self.job['cli_output']
-            layer = QgsRasterLayer(str(staged), Path(self.job['output']).stem, 'gdal')
-            success = not failed and layer.isValid()
-            if success:
-                layer = None
-                staged.replace(self.job['output'])
-                layer = QgsRasterLayer(str(self.job['output']), Path(self.job['output']).stem, 'gdal')
-            if success and self.job['options']['add_map']:
-                self._add_layer(layer)
-            self.status.setText(f"GeoTIFF saved: {self.job['output']}" if success else 'Export failed or canceled; any partial file is retained. See download.log.')
+            staged = self.job['staging']
+            output = self.job['output']
+            network_errors = int((result or {}).get('network_errors', 0)) if isinstance(result, dict) else 0
+            readable = False
+            if not failed and staged.is_file():
+                probe = QgsRasterLayer(str(staged), output.stem, 'gdal')
+                readable = probe.isValid()
+                probe = None
+                if readable:
+                    staging_world = world_file_path(staged)
+                    final_world = world_file_path(output)
+                    try:
+                        staged.replace(output)
+                        if staging_world.is_file():
+                            staging_world.replace(final_world)
+                    except OSError as exc:
+                        readable = False
+                        self.log.appendPlainText(f'Could not move GeoTIFF into place: {exc}')
+            success = readable and not failed and network_errors == 0
+            self.job['failed'] = failed or network_errors > 0 or not readable
+            if readable:
+                layer = QgsRasterLayer(str(output), output.stem, 'gdal')
+                if layer.isValid() and self.job['options'].get('add_map'):
+                    self._add_layer(layer)
+                if success:
+                    self.status.setText(f'GeoTIFF saved: {output}')
+                elif network_errors:
+                    self.status.setText(f'Partial GeoTIFF saved: {output} ({network_errors} network error(s) while downloading tiles).')
+                else:
+                    self.status.setText(f'GeoTIFF saved, but some tiles were unavailable: {output}')
+            else:
+                if error:
+                    self.status.setText(error)
+                else:
+                    self.status.setText('Export failed or canceled; any partial file is retained. See download.log.')
             self._record('complete' if success else 'incomplete')
             self._idle(success)
         else:
             # Preserve and expose partial coverage even after network failures/cancellation.
+            network_errors = int((result or {}).get('network_errors', 0)) if isinstance(result, dict) else 0
+            job_failed = failed or network_errors > 0
+            self.job['failed'] = job_failed
             if not any(self.job['source'].glob('*.jpg')):
-                self.status.setText('No tiles saved. Check date availability and download.log.')
-                self._record('incomplete' if failed else 'no_tiles')
+                if error:
+                    self.status.setText(error)
+                else:
+                    self.status.setText('No tiles saved. Check date availability and download.log.')
+                self._record('incomplete' if job_failed else 'no_tiles')
                 self._idle(False)
                 return
             task = PrepareTilesTask(self.job['folder'], self.job['source'], self.job['options'])
@@ -639,10 +673,16 @@ class ImageryDock(QWidget):
             self.progress.setRange(0, 100)
             self.progress.setValue(0)
             self.status.setText('Preparing saved tiles, coverage and display mosaic…')
-            task.progressChanged.connect(lambda value: self.progress.setValue(int(value)))
-            task.taskCompleted.connect(lambda: self._prepared(True))
-            task.taskTerminated.connect(lambda: self._prepared(False))
+            task.progressChanged.connect(self._task_progress)
+            task.taskCompleted.connect(self._prep_succeeded)
+            task.taskTerminated.connect(self._prep_terminated)
             QgsApplication.taskManager().addTask(task)
+
+    def _prep_succeeded(self):
+        self._prepared(True)
+
+    def _prep_terminated(self):
+        self._prepared(False)
 
     def _prepared(self, success):
         task = self.task
@@ -693,31 +733,39 @@ class ImageryDock(QWidget):
 
     def _cancel(self):
         self.canceled = True
-        if self.task:
-            self.task.cancel()
-        if self.process:
-            process = self.process
-            process.terminate()
-            QTimer.singleShot(2500, lambda: process.kill() if self.process is process else None)
+        for task in (self.job_task, self.task):
+            if task is not None:
+                try:
+                    task.cancel()
+                except RuntimeError:
+                    pass
         self.status.setText('Stopping; saved files will be retained…')
 
     def shutdown(self):
         self.closing = True
         self.timer.stop()
         self._stop_drawing()
-        if self.process:
-            self.process.kill()
-            self.process.waitForFinished(1500)
-        if self.task:
-            self.task.cancel()
+        for task in (self.job_task, self.task):
+            if task is None:
+                continue
             try:
-                self.task.taskCompleted.disconnect()
-                self.task.taskTerminated.disconnect()
-                self.task.progressChanged.disconnect()
-            except TypeError:
+                task.cancel()
+            except RuntimeError:
                 pass
+            for signal_name in ('logMessage', 'progressChanged', 'taskCompleted', 'taskTerminated'):
+                signal = getattr(task, signal_name, None)
+                if signal is not None:
+                    try:
+                        signal.disconnect()
+                    except (TypeError, RuntimeError):
+                        pass
+        self.job_task = None
+        self.task = None
         if getattr(self, 'log_file', None):
-            self.log_file.close()
+            try:
+                self.log_file.close()
+            except OSError:
+                pass
+            self.log_file = None
         self.iface.mapCanvas().destinationCrsChanged.disconnect(self._show_area)
         self.iface.mapCanvas().scene().removeItem(self.band)
-        self.temp.cleanup()

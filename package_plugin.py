@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parent
 PLUGIN = ROOT / 'historical_imagery_browser'
 PACKAGE = PLUGIN.name
 CODE_FILES = ('__init__.py', 'plugin.py', 'widget.py', 'commands.py',
-              'map_tools.py', 'processing.py', 'metadata.txt', 'icon.png')
+              'map_tools.py', 'processing.py', 'pb.py', 'net.py', 'geo.py',
+              'keyhole.py', 'wayback.py', 'jobs.py', 'tasks.py',
+              'metadata.txt', 'icon.png')
 DOC_FILES = ('README.md', 'LICENSE', 'ATTRIBUTION.md', 'PUBLISHING.md')
 REQUIRED_METADATA = ('name', 'version', 'qgisMinimumVersion', 'author', 'email',
                      'description', 'about', 'homepage', 'repository', 'tracker',

@@ -2,11 +2,11 @@
 name=Historical Imagery Browser
 qgisMinimumVersion=3.22
 qgisMaximumVersion=3.99
-version=0.4.2
+version=0.5.0
 author=mohammadyazdaniz
 email=mohammadyazdani2001iz@gmail.com
-description=Draw areas and export historical imagery as a GeoTIFF mosaic, JPEG tiles or GeoTIFF tiles using GEHistoricalImagery.
-about=Independent QGIS 3 interface for GEHistoricalImagery by Mbucari and contributors. Requires the separate GEHistoricalImagery 0.7.1 executable: download it for your operating system from https://github.com/Mbucari/GEHistoricalImagery/releases and select it in the Advanced tab of the plugin. QGIS's bundled GDAL bindings are also required. Supports Google Earth Time Machine and Esri Wayback. No API key is collected. Internet access is required. Provider terms and imagery rights apply separately from the GPL software license. QGIS 4 is not supported.
+description=Draw areas and export historical imagery as a GeoTIFF mosaic, JPEG tiles or GeoTIFF tiles from Google Earth Time Machine and Esri Wayback.
+about=Self-contained QGIS 3 plugin with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable, pip packages or API key are required; only QGIS's bundled Python, PyQt, GDAL and NumPy are used. Supports Google Earth Time Machine and Esri Wayback, date lookup, availability coverage, GeoTIFF mosaics, JPEG tiles with world files, GeoTIFF tiles and optional SQLite tile metadata. Internet access is required. Provider terms and imagery rights apply separately from the GPL software license. QGIS 4 is not supported.
 category=Raster
 icon=icon.png
 homepage=https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
@@ -16,6 +16,7 @@ license=GPL-3.0-or-later
 tags=imagery,historical,geotiff,wayback,google earth,time machine,aerial imagery
 experimental=True
 deprecated=False
-changelog=0.4.2: Add PNG plugin icon; update publication metadata and packaging checks.
+changelog=0.5.0: Built-in zero-dependency protocol engine for Google Earth Time Machine and Esri Wayback; no external GEHistoricalImagery executable required. Preserve all export, date matching, availability, progress, cancel and coverage features.
+    0.4.2: Add PNG plugin icon; update publication metadata and packaging checks.
     0.4.1: Fix TIFF compression/color defaults; validate conflicting options before export.
     0.4.0: Area drawing and polygon input; GeoTIFF mosaic and tile exports; date semantics; coverage; background conversion; cancellation and failure reporting; publication documentation.

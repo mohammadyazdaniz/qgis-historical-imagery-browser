@@ -2,7 +2,7 @@
 
 Repository: https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
 
-The repository is public and the metadata links point to it. Version **0.4.2** is
+The repository is public and the metadata links point to it. Version **0.5.0** is
 marked experimental. Uploading `dist/historical_imagery_browser.zip` to
 [QGIS Plugins](https://plugins.qgis.org/plugins/add/) is the remaining manual step;
 it needs the maintainer's plugins.qgis.org account.
@@ -12,13 +12,13 @@ it needs the maintainer's plugins.qgis.org account.
 GEHistoricalImagery is published under [GNU GPLv3](https://github.com/Mbucari/GEHistoricalImagery/blob/master/LICENSE.txt).
 This QGIS plugin is licensed **GPL-3.0-or-later**, with the full license in `LICENSE`
 and credits in `ATTRIBUTION.md`. Keep those files, the upstream link, and notices
-with your source and release packages. If you incorporate upstream source, preserve
-its copyright/license notices and identify your changes. If you redistribute a
-GEHistoricalImagery binary or modified binary, meet GPLv3's corresponding-source
-requirements for that exact version and its applicable dependencies.
+with your source and release packages. The built-in Python modules are a port of
+upstream protocol logic; preserve upstream copyright/license notices and identify
+your changes. Keep the complete plugin source publicly available to meet
+GPL-3.0-or-later corresponding-source requirements.
 
-The plugin package invokes a separately installed CLI and ships only plugin source,
-docs and the original icon. It contains no upstream executable.
+The plugin package ships only plugin source, docs and the original icon. It contains
+no upstream executable or provider imagery.
 
 The software license does not authorize imagery downloads or redistribution.
 [Google Earth's terms](https://www.google.com/help/terms_maps-earth/) prohibit mass
@@ -30,9 +30,9 @@ or downloaded images to this repository. This guide is not a legal opinion.
 
 Suggested attribution (already included in the package):
 
-> Historical Imagery Browser is an independent QGIS interface for GEHistoricalImagery,
-> developed by Mbucari and contributors. GEHistoricalImagery provides the underlying
-> imagery lookup and download functionality and is licensed under GNU GPLv3.
+> Historical Imagery Browser is an independent QGIS plugin with a built-in Python
+> port of GEHistoricalImagery protocol logic, developed by Mbucari and contributors.
+> GEHistoricalImagery is licensed under GNU GPLv3.
 > Upstream: https://github.com/Mbucari/GEHistoricalImagery
 
 ## Build the upload ZIP
@@ -60,6 +60,7 @@ The archive contains only:
 ```text
 historical_imagery_browser/
   __init__.py, plugin.py, widget.py, commands.py, map_tools.py, processing.py
+  pb.py, net.py, geo.py, keyhole.py, wayback.py, jobs.py, tasks.py
   metadata.txt, icon.png
   README.md, LICENSE, ATTRIBUTION.md, PUBLISHING.md
 ```
@@ -82,7 +83,7 @@ files and release ZIPs are not packaged.
    `historical_imagery_browser/metadata.txt` (add a changelog entry),
    `historical_imagery_browser/__init__.py` (`__version__`) and `README.md`.
    QGIS Plugins does not accept the same version number twice.
-5. Commit the changes and create a GitHub release tag such as `v0.4.2`. Attach the
+5. Commit the changes and create a GitHub release tag such as `v0.5.0`. Attach the
    same ZIP to the release. Keep the source code public. Do not push `dist/`.
 
 ## Upload to QGIS Plugins
@@ -128,7 +129,8 @@ export PYTHONPATH="$PWD:$CONDA_PREFIX/share/qgis/python${PYTHONPATH:+:$PYTHONPAT
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 ```
 
-Tests generate synthetic JPEGs locally. They check command arguments, date meaning,
-map-tool geometry, polygon holes, TIFF pixels/georeferencing, coverage, canceled
-conversion and errors reported by a fake CLI that exits successfully. They do not
+Tests generate synthetic JPEGs, encrypted packets, WMTS capabilities and metadata
+responses locally. They cover the built-in protocol engine, date matching, region
+tile enumeration, availability GeoJSON, mosaic masking/warping, tile world files,
+SQLite metadata, widget task flow, partial failures and cancellation. They do not
 contact Google or Esri.

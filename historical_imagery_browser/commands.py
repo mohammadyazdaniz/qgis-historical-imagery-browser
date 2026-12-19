@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""GEHistoricalImagery 0.7.1 command construction (no shell execution)."""
+"""Date, TIFF option and KML helpers shared by the plugin UI and jobs."""
 import datetime
 import json
 import math
@@ -18,12 +18,14 @@ def dates_from_text(text):
             date = datetime.datetime.strptime(value, '%Y/%m/%d').date()
         except ValueError:
             raise ValueError('Use YYYY-MM-DD dates separated by commas, for example 2024-09-21.')
-        dates.append(date.strftime('%Y/%m/%d'))
+        dates.append(f'{date.year:04d}/{date.month:02d}/{date.day:02d}')
     return list(dict.fromkeys(dates))
 
 
 def parse_dates(text, layer_dates=False):
-    data = json.loads(text)
+    data = json.loads(text) if isinstance(text, (str, bytes, bytearray)) else text
+    if not isinstance(data, dict):
+        raise ValueError('Date metadata must be a GeoJSON FeatureCollection.')
     properties = [feature.get('properties', {}) for feature in data.get('features', [])]
     for level in data.get('level_infos', []):
         properties.extend(level.get('tile_infos', []))
@@ -72,45 +74,6 @@ def estimate_tiles(bounds, zoom, provider):
         lat = max(-85.05112878, min(85.05112878, lat))
         return max(0, min(n - 1, int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)))
     return (abs(x(east) - x(west)) + 1) * (abs(y(north) - y(south)) + 1)
-
-
-def build_command(options, region, output, mode='export', location=None):
-    provider = options['provider']
-    args = ['info' if mode == 'info' else 'availability' if mode == 'availability' else
-            'download' if options['format'] == 'mosaic' else 'dump']
-    args += [f'--provider={provider}', f"--zoom={options['zoom']}"]
-    if mode == 'info':
-        args += [f'--location={location[0]:.10f},{location[1]:.10f}', '-o', '-', '-q']
-    else:
-        args += [f'--region-file={region}', f'--output={output}', f"--parallel={options['parallel']}"]
-    if not options.get('cache', True):
-        args.append('--no-cache')
-    if mode == 'info':
-        return args
-    if mode == 'availability':
-        if options.get('complete'):
-            args.append('--complete')
-        for flag in ('min-date', 'max-date'):
-            if options.get(flag):
-                args.append(f"--{flag}={dates_from_text(options[flag])[0]}")
-        return args
-    args += [f"--date={','.join(dates_from_text(options['dates']))}",
-             f"--date-match={options['date_match']}", f"--target-sr={options['crs']}"]
-    if provider == 'Wayback' and options.get('layer_dates'):
-        args.append('--layer-date')
-    if options['format'] == 'mosaic':
-        args.append('--of=GTiff')
-        for option in tiff_creation_options(options['creation_options']):
-            args.append(f'--co={option}')
-        args += [f"--scale={options['scale']}", f"--offset-x={options['offset_x']}",
-                 f"--offset-y={options['offset_y']}"]
-        if options.get('scale_first'):
-            args.append('--scale-first')
-    else:
-        args += ['--format=z={Z}-col={C}-row={R}-{D}' + ('-layer={LD}' if provider == 'Wayback' else '') + '.jpg', '--world']
-        if options.get('dump_db'):
-            args.append(f"--dump-db={options['dump_db']}")
-    return args
 
 
 def creation_options(text):

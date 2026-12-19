@@ -1,36 +1,51 @@
 # Attribution and licensing
 
-Historical Imagery Browser is an independent QGIS interface maintained by
+Historical Imagery Browser is an independent QGIS plugin maintained by
 [mohammadyazdaniz](https://github.com/mohammadyazdaniz/).
-Plugin code and the original icon are distributed under **GPL-3.0-or-later**;
-see the complete license in `LICENSE`. The plugin is provided without warranty.
+Plugin code, the built-in protocol port and the original icon are distributed under
+**GPL-3.0-or-later**; see the complete license in `LICENSE`. The plugin is provided
+without warranty.
 
 ## GEHistoricalImagery
 
-This plugin invokes **GEHistoricalImagery**, developed by **Mbucari and contributors**:
+The plugin's built-in Python protocol engine in `pb.py`, `net.py`, `geo.py`,
+`keyhole.py`, `wayback.py` and `jobs.py` is a port of the protocol logic of
+**GEHistoricalImagery**, developed by **Mbucari and contributors**:
 
 - Source: https://github.com/Mbucari/GEHistoricalImagery
 - License: https://github.com/Mbucari/GEHistoricalImagery/blob/master/LICENSE.txt (GNU GPL version 3)
-- Installation/releases: https://github.com/Mbucari/GEHistoricalImagery/releases
+- Releases: https://github.com/Mbucari/GEHistoricalImagery/releases
 - Documentation: https://github.com/Mbucari/GEHistoricalImagery/tree/master/docs
 
-GEHistoricalImagery provides the imagery metadata, availability, download and dump
-operations. The plugin's CLI integration targets version 0.7.1. Command names and
-metadata field names were checked against its help and upstream source.
-GEHistoricalImagery executables and source code are not bundled in this package.
-Users install the executable separately. This project does not imply endorsement
-by the upstream author, QGIS, Google, Esri, or their imagery suppliers.
+The port targets upstream version 0.7.1 behaviour for Google Earth Time Machine and
+Esri World Imagery Wayback: dbRoot/quadtree packet parsing, dated tile selection,
+asset download, WMTS capabilities, tile maps, capture-date metadata, availability
+queries, date matching and output conventions. The port is rewritten in Python using
+only QGIS-bundled modules; no upstream executable or C# source is bundled in this
+package. Upstream is licensed GPLv3; this plugin as a whole is distributed under
+GPL-3.0-or-later and its complete corresponding source is the public repository.
+This project does not imply endorsement by the upstream author, QGIS, Google, Esri,
+or their imagery suppliers.
 
-QGIS supplies the Python/Qt interface and GDAL bindings. These are external runtime
-dependencies, not bundled libraries. Their licenses remain with their respective
-projects: https://qgis.org/license/ and https://gdal.org/en/stable/license.html.
+As in upstream, the provider wire format uses a weak XOR stream obfuscation
+(`Decrypt`/`Encode` in upstream `DbRoot.cs`) for dbRoot, packets and assets, keyed
+from `encryption_data` bytes. This is not real cryptography; the port reproduces it
+only for protocol compatibility. Upstream uses SHA-1 for disk cache filenames only;
+this plugin uses SHA-256 for cache filenames. Neither is used for authentication or
+secret storage.
+
+QGIS supplies the Python/Qt interface and GDAL/NumPy bindings. These are external
+runtime dependencies bundled with QGIS, not packaged by this plugin. Their licenses
+remain with their respective projects: https://qgis.org/license/ and
+https://gdal.org/en/stable/license.html.
 
 ## Imagery is licensed separately
 
 The GPL licenses software, not the imagery downloaded through it. Provider imagery
 and associated metadata retain their owners' copyrights and restrictions. Keep
-required source/copyright attribution, and obtain the permissions needed for your
-use. No token requirement does not mean unrestricted downloading or redistribution.
+required source/copyright attribution (TM provider copyright strings are shown in
+date lookups), and obtain the permissions needed for your use. No token requirement
+does not mean unrestricted downloading or redistribution.
 
 - Google Earth terms: https://www.google.com/help/terms_maps-earth/
 - Google Geo permissions: https://about.google/brand-resource-center/products-and-services/geo-guidelines/
@@ -41,4 +56,4 @@ Google Earth's terms prohibit mass downloads and restrict copying and redistribu
 The cited Esri Wayback item says its layer is not intended for exporting tiles for
 offline use. Check the terms applicable to the exact service, imagery and use case;
 a license for this plugin does not override those terms. This package contains no
-provider imagery, imagery caches, credentials, or upstream executable.
+provider imagery, imagery caches or credentials.
