@@ -122,8 +122,13 @@ def build():
     errors = validate_metadata(metadata) + validate_files(metadata, entries)
     if errors:
         raise ValueError('\n'.join(errors))
-    output = ROOT / 'dist' / 'historical_imagery_browser.zip'
+    version = metadata['general']['version'].strip()
+    output = ROOT / 'dist' / f'{PACKAGE}-{version}.zip'
     output.parent.mkdir(exist_ok=True)
+    if output.exists():
+        raise ValueError(
+            f'{output.relative_to(ROOT)} already exists. Previous version ZIPs are immutable; '
+            'bump the version in metadata.txt and __init__.py and build a new ZIP.')
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         for source, name in entries:
             info = ZipInfo(name, time.localtime(source.stat().st_mtime)[:6])
@@ -146,7 +151,7 @@ def build():
     if output.stat().st_size > MAX_ARCHIVE_BYTES:
         output.unlink()
         raise ValueError('The ZIP exceeds the 25 MB QGIS limit.')
-    return output, metadata['general']['version'].strip()
+    return output, version
 
 
 def main():

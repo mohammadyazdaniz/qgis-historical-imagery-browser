@@ -2,10 +2,14 @@
 
 Repository: https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
 
-The repository is public and the metadata links point to it. Version **0.5.1** is
-marked experimental. Uploading `dist/historical_imagery_browser.zip` to
+The repository is public and the metadata links point to it. Version **0.5.2** is
+marked experimental. Uploading `dist/historical_imagery_browser-0.5.2.zip` to
 [QGIS Plugins](https://plugins.qgis.org/plugins/add/) is the remaining manual step;
 it needs the maintainer's plugins.qgis.org account.
+
+Every version is published as its own immutable ZIP. Never rebuild, rename or
+replace a ZIP that was already uploaded or attached to a release; make the fix in a
+new version, bump the version numbers and build a new ZIP instead.
 
 ## License and attribution
 
@@ -43,9 +47,11 @@ Run this from the repository root:
 python3 package_plugin.py
 ```
 
-The script writes `dist/historical_imagery_browser.zip`. `dist/` is gitignored.
-Checks always run and stop the build if a rule fails. `--check-publication` is
-accepted for compatibility. The checks cover:
+The script writes `dist/historical_imagery_browser-<version>.zip`, for example
+`dist/historical_imagery_browser-0.5.2.zip`. `dist/` is gitignored. If that
+versioned file already exists, the build stops without changing it. Checks always
+run and stop the build if a rule fails. `--check-publication` is accepted for
+compatibility. The checks cover:
 
 - required metadata fields, version formats, HTTPS links, email format, category,
   boolean flags and absence of HTML in text fields;
@@ -83,15 +89,16 @@ files and release ZIPs are not packaged.
    `historical_imagery_browser/metadata.txt` (add a changelog entry),
    `historical_imagery_browser/__init__.py` (`__version__`) and `README.md`.
    QGIS Plugins does not accept the same version number twice.
-5. Commit the changes and create a GitHub release tag such as `v0.5.1`. Attach the
-   same ZIP to the release. Keep the source code public. Do not push `dist/`.
+5. Commit the changes and create a GitHub release tag such as `v0.5.2`. Attach the
+   matching `dist/historical_imagery_browser-0.5.2.zip` to the release. Keep the
+   source code public and leave earlier release ZIPs untouched. Do not push `dist/`.
 
 ## Upload to QGIS Plugins
 
 1. Sign in or create an account at https://plugins.qgis.org/ and confirm your email
    address.
 2. Open https://plugins.qgis.org/plugins/add/.
-3. Select `dist/historical_imagery_browser.zip` and submit the upload form.
+3. Select `dist/historical_imagery_browser-0.5.2.zip` and submit the upload form.
 4. Check the confirmation email. Security checks run after upload. The version is
    "Validating" until they finish. Critical findings from Bandit or detect-secrets
    block it. Flake8 and file notices are advisory.

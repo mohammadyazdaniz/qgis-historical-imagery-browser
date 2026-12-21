@@ -7,14 +7,14 @@ built-in Python port of the protocol logic from
 [GEHistoricalImagery](https://github.com/Mbucari/GEHistoricalImagery) by Mbucari and
 contributors. No separate executable, pip packages, or API key are required.
 
-Version **0.5.1**, experimental. QGIS **3.22–3.x** (tested with QGIS 3.44.7 on
+Version **0.5.2**, experimental. QGIS **3.22–3.x** (tested with QGIS 3.44.7 on
 Windows). QGIS 4 is not currently supported. Only QGIS's bundled Python, PyQt, GDAL
 bindings (`osgeo`) and NumPy are used.
 
 ## Install
 
 1. Install QGIS 3.22 or newer (QGIS 3.x only).
-2. After QGIS approval, install **Historical Imagery Browser** from **Plugins → Manage and Install Plugins**. To install from a ZIP instead, download `historical_imagery_browser.zip` from the GitHub release or build it with `python package_plugin.py`, then use **Install from ZIP**.
+2. After QGIS approval, install **Historical Imagery Browser** from **Plugins → Manage and Install Plugins**. To install from a ZIP instead, download the versioned `historical_imagery_browser-<version>.zip` asset from the matching GitHub release or build it with `python package_plugin.py`, then use **Install from ZIP**.
 3. Enable the plugin. When replacing an older version, restart QGIS to reload all modules.
 4. Open **Plugins → Historical Imagery → Historical Imagery**.
 
@@ -120,7 +120,8 @@ GEHistoricalImagery in [ATTRIBUTION.md](ATTRIBUTION.md).
 
 See `PUBLISHING.md` for local build checks and the QGIS Plugins upload steps.
 `python package_plugin.py` validates metadata, icon, license and package layout
-before it writes `dist/historical_imagery_browser.zip`.
+before it writes a new versioned ZIP such as `dist/historical_imagery_browser-0.5.2.zip`.
+Each version gets its own ZIP; an existing versioned ZIP is never overwritten.
 The repository contains offline QGIS integration checks in `tests/`. They cover
 protobuf/packet parsing, synthetic TM and Wayback responses, date matching, region
 tile enumeration, availability GeoJSON, mosaic masking/warping, tile world files,
