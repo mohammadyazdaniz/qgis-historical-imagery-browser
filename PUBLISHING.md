@@ -5,10 +5,10 @@ Plugin ID: 7579
 
 Repository: https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
 
-Historical Imagery Browser is published on QGIS Plugins. The current public release
-is **0.5.2**, marked experimental, for QGIS 3.22–3.99. Its GitHub release is
-https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/releases/tag/v0.5.2
-with the packaged asset `historical_imagery_browser-0.5.2.zip`.
+Historical Imagery Browser is published on QGIS Plugins. The current release is
+**0.5.3**, marked experimental, for QGIS 3.22–3.99. Its GitHub release is
+https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/releases/tag/v0.5.3
+with the packaged asset `historical_imagery_browser-0.5.3.zip`.
 
 Experimental plugins may require **Show experimental plugins** to be enabled in the
 QGIS Plugin Manager before users can find them. Update the current-release notes
@@ -59,7 +59,7 @@ On Windows, use `python package_plugin.py` if Python is on `PATH`, or QGIS's
 interpreter with its full path.
 
 The script writes `dist/historical_imagery_browser-<version>.zip`, for example
-`dist/historical_imagery_browser-0.5.2.zip`. `dist/` is gitignored. If that
+`dist/historical_imagery_browser-0.5.3.zip`. `dist/` is gitignored. If that
 versioned file already exists, the build stops without changing it. Checks always
 run and stop the build if a rule fails. `--check-publication` is accepted for
 compatibility. The checks cover:
@@ -67,6 +67,7 @@ compatibility. The checks cover:
 - required metadata fields, version formats, HTTPS links, email format, category,
   boolean flags and absence of HTML in text fields;
 - a PNG or JPEG icon that exists in the plugin folder and in the ZIP;
+- PNG or JPEG documentation screenshots in `docs/images/` included in the package;
 - `LICENSE` at the plugin folder root;
 - matching versions in `metadata.txt` and `__init__.py`;
 - one ASCII top-level folder named `historical_imagery_browser`, containing only
@@ -80,11 +81,13 @@ historical_imagery_browser/
   pb.py, net.py, geo.py, keyhole.py, wayback.py, jobs.py, tasks.py
   metadata.txt, icon.png
   README.md, LICENSE, ATTRIBUTION.md, PUBLISHING.md
+  docs/images/ahvaz-historical-imagery-1.png
+  docs/images/ahvaz-historical-imagery-2.png
 ```
 
-Code files come from `historical_imagery_browser/`; the four documentation files
-come from the repository root. Bytecode, tests, imagery, caches, executables, hidden
-files and release ZIPs are not packaged.
+Code files come from `historical_imagery_browser/`; the documentation files and
+`docs/images/` screenshots come from the repository root. Bytecode, tests, imagery,
+caches, executables, hidden files and release ZIPs are not packaged.
 
 ## Before publishing a new version
 
@@ -104,8 +107,8 @@ files and release ZIPs are not packaged.
    release, set `experimental=False` in `metadata.txt`, update `README.md` and
    update the current-release notes in this file. That status change requires a
    new version and upload; an existing release cannot be edited.
-5. Commit the changes and create a GitHub release tag such as `v0.5.3`. Attach the
-   matching `dist/historical_imagery_browser-0.5.3.zip` (use the actual new version)
+5. Commit the changes and create a GitHub release tag such as `v0.5.4`. Attach the
+   matching `dist/historical_imagery_browser-0.5.4.zip` (use the actual new version)
    to the release. Keep the source code public and leave earlier release ZIPs
    untouched. Do not push `dist/`.
 6. Publish the ZIP to QGIS Plugins as described below. Once the new version is
@@ -129,6 +132,20 @@ https://plugins.qgis.org/plugins/historical_imagery_browser/. For each new versi
 5. If a version is blocked or has a mistake, fix it, increase the version number,
    build a new ZIP and upload that. Do not reuse the old version number or modify a
    ZIP that was already uploaded.
+
+## Plugin page screenshots
+
+The usage screenshots are stored at:
+
+- `docs/images/ahvaz-historical-imagery-1.png`
+- `docs/images/ahvaz-historical-imagery-2.png`
+
+They are referenced from `README.md` and included in new release packages. To show
+them on QGIS Plugins, sign in with the maintainer account, open the plugin page or
+account management page, and upload both images in the same order. The screenshots
+show an example historical imagery export over Ahvaz, Iran; use only provider
+imagery you are permitted to share. Changing listing screenshots does not require a
+new plugin ZIP.
 
 Reference pages:
 

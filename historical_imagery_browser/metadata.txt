@@ -2,7 +2,7 @@
 name=Historical Imagery Browser
 qgisMinimumVersion=3.22
 qgisMaximumVersion=3.99
-version=0.5.2
+version=0.5.3
 author=Mohammad Yazdani
 email=mohammadyazdani2001iz@gmail.com
 description=Draw areas and export historical imagery as a GeoTIFF mosaic, JPEG tiles or GeoTIFF tiles from Google Earth Time Machine and Esri Wayback.
@@ -16,7 +16,8 @@ license=GPL-3.0-or-later
 tags=imagery,historical,geotiff,wayback,google-earth,time-machine,aerial-imagery
 experimental=True
 deprecated=False
-changelog=0.5.2 - Use version-named immutable ZIP packages and align metadata conventions with the maintained QGIS plugin: full author name, README homepage anchor, hyphenated tags and consistent changelog formatting.
+changelog=0.5.3 - Add Ahvaz usage screenshots to the README and bundle docs/images screenshots in release packages; update build and publishing documentation for screenshots and future releases.
+    0.5.2 - Use version-named immutable ZIP packages and align metadata conventions with the maintained QGIS plugin: full author name, README homepage anchor, hyphenated tags and consistent changelog formatting.
     0.5.1 - Resolve QGIS security scan findings: remove broad try/except/pass handlers, restrict HTTP transport to http/https URLs, replace assigned lambdas with functions, and use Qt6-compatible scoped enums.
     0.5.0 - Built-in zero-dependency protocol engine for Google Earth Time Machine and Esri Wayback; no external GEHistoricalImagery executable required. Preserve all export, date matching, availability, progress, cancel and coverage features.
     0.4.2 - Add PNG plugin icon; update publication metadata and packaging checks.

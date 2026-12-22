@@ -16,6 +16,8 @@ CODE_FILES = ('__init__.py', 'plugin.py', 'widget.py', 'commands.py',
               'keyhole.py', 'wayback.py', 'jobs.py', 'tasks.py',
               'metadata.txt', 'icon.png')
 DOC_FILES = ('README.md', 'LICENSE', 'ATTRIBUTION.md', 'PUBLISHING.md')
+DOC_IMAGE_FILES = ('docs/images/ahvaz-historical-imagery-1.png',
+                   'docs/images/ahvaz-historical-imagery-2.png')
 REQUIRED_METADATA = ('name', 'version', 'qgisMinimumVersion', 'author', 'email',
                      'description', 'about', 'homepage', 'repository', 'tracker',
                      'license')
@@ -29,6 +31,7 @@ EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 def package_entries():
     entries = [(PLUGIN / name, f'{PACKAGE}/{name}') for name in CODE_FILES]
     entries += [(ROOT / name, f'{PACKAGE}/{name}') for name in DOC_FILES]
+    entries += [(ROOT / name, f'{PACKAGE}/{name}') for name in DOC_IMAGE_FILES]
     return entries
 
 
@@ -101,6 +104,10 @@ def validate_files(metadata, entries):
                 errors.append('icon must be a PNG or JPEG image.')
             if f'{PACKAGE}/{icon}' not in names:
                 errors.append('icon must be included in the package allowlist.')
+    for name in DOC_IMAGE_FILES:
+        header = (ROOT / name).read_bytes()[:8]
+        if not (header.startswith(b'\x89PNG\r\n\x1a\n') or header.startswith(b'\xff\xd8\xff')):
+            errors.append(f'{name} must be a PNG or JPEG image.')
     if f'{PACKAGE}/LICENSE' not in names:
         errors.append('The package must contain LICENSE at the plugin folder root.')
     init_text = (PLUGIN / '__init__.py').read_text(encoding='utf-8')

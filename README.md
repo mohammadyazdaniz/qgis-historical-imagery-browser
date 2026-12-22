@@ -8,7 +8,7 @@ built-in Python port of the protocol logic from
 contributors. No separate executable, pip packages, or API key are required.
 
 Published on [QGIS Plugins](https://plugins.qgis.org/plugins/historical_imagery_browser/)
-as version **0.5.2**, experimental. Supports QGIS **3.22–3.99** (tested with
+as version **0.5.3**, experimental. Supports QGIS **3.22–3.99** (tested with
 QGIS 3.44.7 on Windows); QGIS 4 is not currently supported. Only QGIS's bundled
 Python, PyQt, GDAL bindings (`osgeo`) and NumPy are used.
 
@@ -23,6 +23,18 @@ Python, PyQt, GDAL bindings (`osgeo`) and NumPy are used.
 No paid API key or token is collected. Internet access and service availability
 are required. Software licensing and imagery permissions are separate; read
 [ATTRIBUTION.md](ATTRIBUTION.md) before distributing or downloading imagery.
+
+## Screenshots
+
+Example historical imagery export over Ahvaz, Iran, with the saved GeoTIFF layer in
+QGIS and the plugin reporting a completed 54-tile download.
+
+![Historical imagery export over Ahvaz, Iran with the saved GeoTIFF layer and completed export in the plugin panel](docs/images/ahvaz-historical-imagery-1.png)
+
+![Second view of the Ahvaz historical imagery export and saved layer](docs/images/ahvaz-historical-imagery-2.png)
+
+Provider imagery shown in these screenshots remains subject to the provider's terms
+and credits; see [ATTRIBUTION.md](ATTRIBUTION.md).
 
 ## Area
 
