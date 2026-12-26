@@ -173,7 +173,8 @@ class ImageryDock(QWidget):
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.parallel = QSpinBox()
         self.parallel.setRange(1, 64)
-        self.parallel.setValue(3)
+        self.parallel.setValue(6)
+        self.parallel.setToolTip('Number of concurrent tile lookups and downloads. Wayback uses up to 10; Time Machine allows higher values.')
         form.addRow('Parallel downloads', self.parallel)
         self.cache = QCheckBox('Cache protocol responses and tiles in the QGIS profile')
         self.cache.setChecked(True)
@@ -201,7 +202,7 @@ class ImageryDock(QWidget):
         advanced.addStretch()
 
         about = self._page('About')
-        description = QLabel(f'Historical Imagery Browser {__version__} (experimental)\n\nIndependent QGIS 3 plugin with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable or API key is required. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
+        description = QLabel(f'Historical Imagery Browser {__version__} (experimental)\n\nIndependent QGIS plugin for QGIS 3.22+ and QGIS 4.x with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable or API key is required. Requests send the selected area to the chosen imagery provider.\n\nPlugin code: GPL-3.0-or-later, without warranty. Imagery rights and provider terms apply separately from the software license. Preserve provider attribution and obtain any permissions required for downloading or redistributing imagery.\n\nSee README.md, LICENSE, ATTRIBUTION.md and PUBLISHING.md in the source package.')
         description.setWordWrap(True)
         about.addWidget(description)
         link = QLabel('<a href="https://github.com/Mbucari/GEHistoricalImagery">GEHistoricalImagery upstream repository</a>')

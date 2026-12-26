@@ -1,12 +1,12 @@
 [general]
 name=Historical Imagery Browser
 qgisMinimumVersion=3.22
-qgisMaximumVersion=3.99
-version=0.5.3
+qgisMaximumVersion=4.99
+version=0.5.5
 author=Mohammad Yazdani
 email=mohammadyazdani2001iz@gmail.com
 description=Draw areas and export historical imagery as a GeoTIFF mosaic, JPEG tiles or GeoTIFF tiles from Google Earth Time Machine and Esri Wayback.
-about=Self-contained QGIS 3 plugin with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable, pip packages or API key are required; only QGIS's bundled Python, PyQt, GDAL and NumPy are used. Supports Google Earth Time Machine and Esri Wayback, date lookup, availability coverage, GeoTIFF mosaics, JPEG tiles with world files, GeoTIFF tiles and optional SQLite tile metadata. Internet access is required. Provider terms and imagery rights apply separately from the GPL software license. QGIS 4 is not supported.
+about=Self-contained QGIS plugin for QGIS 3.22+ and QGIS 4.x with a built-in Python port of the GEHistoricalImagery protocol logic by Mbucari and contributors (GPL-3.0-or-later). No separate executable, pip packages or API key are required; only QGIS's bundled Python, PyQt, GDAL and NumPy are used. Supports Google Earth Time Machine and Esri Wayback, date lookup, availability coverage, GeoTIFF mosaics, JPEG tiles with world files, GeoTIFF tiles and optional SQLite tile metadata. Internet access is required. Provider terms and imagery rights apply separately from the GPL software license.
 category=Raster
 icon=icon.png
 homepage=https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser#readme
@@ -16,7 +16,9 @@ license=GPL-3.0-or-later
 tags=imagery,historical,geotiff,wayback,google-earth,time-machine,aerial-imagery
 experimental=True
 deprecated=False
-changelog=0.5.3 - Add Ahvaz usage screenshots to the README and bundle docs/images screenshots in release packages; update build and publishing documentation for screenshots and future releases.
+changelog=0.5.5 - Speed up downloads and date lookups: reuse persistent HTTP(S) connections per worker, retry stale keep-alive connections, and raise the default parallel downloads from 3 to 6.
+    0.5.4 - Add QGIS 4 (Qt6) compatibility: use Qt5/Qt6-safe QAction import and QgsMapMouseEvent.originalPixelPoint(), extend the supported range to QGIS 3.22-4.99, and update Qt6-safe tests and documentation.
+    0.5.3 - Add Ahvaz usage screenshots to the README and bundle docs/images screenshots in release packages; update build and publishing documentation for screenshots and future releases.
     0.5.2 - Use version-named immutable ZIP packages and align metadata conventions with the maintained QGIS plugin: full author name, README homepage anchor, hyphenated tags and consistent changelog formatting.
     0.5.1 - Resolve QGIS security scan findings: remove broad try/except/pass handlers, restrict HTTP transport to http/https URLs, replace assigned lambdas with functions, and use Qt6-compatible scoped enums.
     0.5.0 - Built-in zero-dependency protocol engine for Google Earth Time Machine and Esri Wayback; no external GEHistoricalImagery executable required. Preserve all export, date matching, availability, progress, cancel and coverage features.

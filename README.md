@@ -8,13 +8,14 @@ built-in Python port of the protocol logic from
 contributors. No separate executable, pip packages, or API key are required.
 
 Published on [QGIS Plugins](https://plugins.qgis.org/plugins/historical_imagery_browser/)
-as version **0.5.3**, experimental. Supports QGIS **3.22–3.99** (tested with
-QGIS 3.44.7 on Windows); QGIS 4 is not currently supported. Only QGIS's bundled
-Python, PyQt, GDAL bindings (`osgeo`) and NumPy are used.
+as version **0.5.5**, experimental. Supports QGIS **3.22–4.99**, covering both
+QGIS 3 (Qt5) and QGIS 4 (Qt6); tested with QGIS 3.44.7 and QGIS 4.4.0 on Windows.
+See [PUBLISHING.md](PUBLISHING.md) for the release and QGIS 4 testing checklist. Only QGIS's
+bundled Python, PyQt, GDAL bindings (`osgeo`) and NumPy are used.
 
 ## Install
 
-1. Install QGIS 3.22 or newer (QGIS 3.x only).
+1. Install QGIS 3.22 or newer, including QGIS 4.x.
 2. In QGIS open **Plugins → Manage and Install Plugins**, enable **Show experimental plugins** if needed, search for **Historical Imagery Browser**, and install it. The published listing is at https://plugins.qgis.org/plugins/historical_imagery_browser/.
 3. To install from a ZIP instead, download the packaged `historical_imagery_browser-<version>.zip` asset from the matching [GitHub release](https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/releases) or build it with `python package_plugin.py`, then use **Install from ZIP**. Do not use GitHub's auto-generated "Source code" ZIP; its folder layout is not installable by QGIS.
 4. Enable the plugin. When replacing an older version, restart QGIS to reload all modules.

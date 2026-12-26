@@ -5,6 +5,8 @@ protocol responses (dbRoot, packets, WMTS capabilities and tile assets) are
 synthetic fixtures generated in-process.
 """
 import datetime
+import gzip
+import http.server
 import json
 import sqlite3
 import struct
@@ -486,11 +488,22 @@ class PluginChecks(unittest.TestCase):
         self.widget._show_area()
         self.assertAlmostEqual(self.widget.geometry.boundingBox().xMinimum(), 4)
 
+    def test_qgis4_metadata_and_qt6_safe_action_import(self):
+        root = Path(__file__).resolve().parents[1]
+        metadata = (root / 'historical_imagery_browser' / 'metadata.txt').read_text(encoding='utf-8')
+        self.assertIn('qgisMinimumVersion=3.22', metadata)
+        self.assertIn('qgisMaximumVersion=4.99', metadata)
+        self.assertNotIn('QGIS 4 is not supported', metadata)
+        from historical_imagery_browser.plugin import HistoricalImageryBrowser, QAction
+        self.assertTrue(callable(HistoricalImageryBrowser))
+        self.assertEqual(QAction('Historical Imagery').text(), 'Historical Imagery')
+
     def test_map_tools_rectangle_and_polygon(self):
         class Event:
-            def __init__(self, x, y, button=Qt.LeftButton):
+            def __init__(self, x, y, button=Qt.MouseButton.LeftButton):
                 self.xy, self.which = QPoint(x, y), button
-            def pos(self): return self.xy
+
+            def originalPixelPoint(self): return self.xy
             def button(self): return self.which
 
         for rectangle in (True, False):
@@ -503,7 +516,7 @@ class PluginChecks(unittest.TestCase):
             else:
                 tool.canvasPressEvent(Event(120, 10))
                 tool.canvasPressEvent(Event(120, 140))
-                tool.canvasPressEvent(Event(120, 140, Qt.RightButton))
+                tool.canvasPressEvent(Event(120, 140, Qt.MouseButton.RightButton))
             self.assertEqual(len(result), 1)
             self.assertTrue(result[0].isGeosValid())
             self.assertGreater(result[0].area(), 0)
@@ -587,6 +600,69 @@ class PluginChecks(unittest.TestCase):
 
         with self.assertRaises(net.NetworkError):
             net.HttpClient(fetch=broken).get('https://example.test/b')
+
+    def test_default_http_transport_keeps_connections_alive(self):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def log_message(self, *_args):
+                return
+
+            def do_GET(self):
+                self.server.requests.append((self.path, self.client_address[1]))
+                headers = []
+                if self.path == '/gzip':
+                    body = gzip.compress(b'zipped')
+                    headers.append(('Content-Encoding', 'gzip'))
+                    self.send_response(200)
+                elif self.path == '/redirect':
+                    body = b''
+                    headers.append(('Location', '/target'))
+                    self.send_response(302)
+                elif self.path == '/missing':
+                    body = b'not found'
+                    self.send_response(404)
+                elif self.path == '/close':
+                    body = b'closed'
+                    headers.append(('Connection', 'close'))
+                    self.send_response(200)
+                else:
+                    body = self.path.encode('ascii')
+                    self.send_response(200)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        server.requests = []
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f'http://127.0.0.1:{server.server_address[1]}'
+        client = net.HttpClient(cache_dir=None)
+        try:
+            self.assertEqual(client.get(base + '/one'), b'/one')
+            self.assertEqual(client.get(base + '/two'), b'/two')
+            self.assertEqual(client.get(base + '/redirect'), b'/target')
+            self.assertEqual(client.get(base + '/gzip'), b'zipped')
+            first_batch = server.requests[:]
+            self.assertEqual(len(first_batch), 5)
+            self.assertEqual({port for _path, port in first_batch}, {first_batch[0][1]})
+            with self.assertRaises(net.NetworkError):
+                client.get(base + '/missing')
+            self.assertEqual(client.get(base + '/close'), b'closed')
+            self.assertEqual(client.get(base + '/after-close'), b'/after-close')
+            ports = [port for path, port in server.requests if path in ('/close', '/after-close')]
+            self.assertEqual(len(ports), 2)
+            self.assertNotEqual(ports[0], ports[1])
+            with self.assertRaises(net.NetworkError):
+                client.get('file:///etc/passwd')
+        finally:
+            client.close()
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
 
     def test_keyhole_dbroot_packets_dated_tiles_and_assets(self):
         jpeg = make_jpeg()

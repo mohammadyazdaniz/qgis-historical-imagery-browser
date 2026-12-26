@@ -3,7 +3,10 @@
 import contextlib
 import gzip
 import hashlib
+import http.client
 import os
+import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -11,12 +14,15 @@ import urllib.request
 import zlib
 from collections import OrderedDict
 from pathlib import Path
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode, urljoin, urlparse
 
 from . import __version__
 
 DEFAULT_TIMEOUT = 60
 MAX_MEMORY_ENTRIES = 128
+MAX_REDIRECTS = 5
+
+_THREAD_CONNECTIONS = threading.local()
 
 
 class NetworkError(RuntimeError):
@@ -32,21 +38,15 @@ def form_body(params):
     return urlencode(list(params)).encode('ascii')
 
 
-def _urllib_fetch(method, url, body, headers, timeout):
-    parsed_url = urlparse(url)
-    if parsed_url.scheme not in ('http', 'https'):
+def _parse_http_url(url):
+    parsed = urlparse(url)
+    if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise NetworkError(f'Unsupported URL scheme for {url}')
-    request = urllib.request.Request(url, data=body, headers=headers, method=method)
-    try:
-        # Only HTTP(S) URLs pass the scheme check above.
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
-            data = response.read()
-            encoding = (response.headers.get('Content-Encoding') or '').strip().lower()
-    except urllib.error.HTTPError as exc:
-        raise NetworkError(f'HTTP {exc.code} for {url}') from exc
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        reason = getattr(exc, 'reason', exc)
-        raise NetworkError(f'Network request failed for {url}: {reason}') from exc
+    return parsed
+
+
+def _decode_body(data, encoding, url):
+    encoding = (encoding or '').strip().lower()
     if encoding == 'gzip':
         try:
             data = gzip.decompress(data)
@@ -61,6 +61,127 @@ def _urllib_fetch(method, url, body, headers, timeout):
             except zlib.error as exc:
                 raise NetworkError(f'Could not decompress deflate response from {url}.') from exc
     return bytes(data)
+
+
+def _urllib_fetch(method, url, body, headers, timeout):
+    _parse_http_url(url)
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        # Only HTTP(S) URLs pass the scheme check above.
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
+            data = response.read()
+            encoding = response.headers.get('Content-Encoding')
+    except urllib.error.HTTPError as exc:
+        raise NetworkError(f'HTTP {exc.code} for {url}') from exc
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        reason = getattr(exc, 'reason', exc)
+        raise NetworkError(f'Network request failed for {url}: {reason}') from exc
+    return _decode_body(data, encoding, url)
+
+
+def _proxy_configured(parsed_url):
+    proxies = urllib.request.getproxies()
+    if not proxies.get(parsed_url.scheme):
+        return False
+    return not urllib.request.proxy_bypass(parsed_url.hostname or '')
+
+
+def _thread_pool():
+    pool = getattr(_THREAD_CONNECTIONS, 'pool', None)
+    if pool is None:
+        pool = {}
+        _THREAD_CONNECTIONS.pool = pool
+    return pool
+
+
+def _connection_key(parsed_url):
+    port = parsed_url.port or (443 if parsed_url.scheme == 'https' else 80)
+    return (parsed_url.scheme, parsed_url.hostname, port)
+
+
+def _drop_connection(key, conn):
+    pool = _thread_pool()
+    if pool.get(key) is conn:
+        pool.pop(key, None)
+    with contextlib.suppress(OSError, http.client.HTTPException):
+        conn.close()
+
+
+def _get_connection(parsed_url, timeout):
+    key = _connection_key(parsed_url)
+    pool = _thread_pool()
+    conn = pool.get(key)
+    if conn is not None:
+        conn.timeout = timeout
+        if conn.sock is not None:
+            conn.sock.settimeout(timeout)
+        return key, conn, True
+    if parsed_url.scheme == 'https':
+        conn = http.client.HTTPSConnection(
+            parsed_url.hostname, parsed_url.port, timeout=timeout,
+            context=ssl.create_default_context())
+    else:
+        conn = http.client.HTTPConnection(parsed_url.hostname, parsed_url.port, timeout=timeout)
+    pool[key] = conn
+    return key, conn, False
+
+
+def _persistent_request(method, url, body, headers, timeout):
+    """Send one request on a thread-local keep-alive connection."""
+    parsed_url = _parse_http_url(url)
+    target = parsed_url.path or '/'
+    if parsed_url.query:
+        target += '?' + parsed_url.query
+    key, conn, reused = _get_connection(parsed_url, timeout)
+    attempts = 2 if reused else 1
+    for attempt in range(attempts):
+        try:
+            conn.request(method, target, body=body, headers=headers)
+            response = conn.getresponse()
+            data = response.read()
+            status = response.status
+            response_headers = response.headers
+            if (response_headers.get('Connection') or '').strip().lower() == 'close':
+                _drop_connection(key, conn)
+            return status, response_headers, data
+        except (http.client.HTTPException, OSError, ssl.SSLError) as exc:
+            _drop_connection(key, conn)
+            timed_out = isinstance(exc, (socket.timeout, TimeoutError))
+            if attempt + 1 < attempts and not timed_out:
+                key, conn, _reused = _get_connection(parsed_url, timeout)
+                continue
+            raise NetworkError(f'Network request failed for {url}: {exc}') from exc
+    raise NetworkError(f'Network request failed for {url}.')
+
+
+def _http_fetch(method, url, body, headers, timeout):
+    """Fetch via reusable HTTP(S) connections, with urllib fallback for proxies."""
+    request_headers = dict(headers or {})
+    for _redirect in range(MAX_REDIRECTS + 1):
+        parsed_url = _parse_http_url(url)
+        if _proxy_configured(parsed_url):
+            return _urllib_fetch(method, url, body, request_headers, timeout)
+        status, response_headers, data = _persistent_request(
+            method, url, body, request_headers, timeout)
+        if status in (301, 302, 303, 307, 308):
+            location = response_headers.get('Location')
+            if not location:
+                raise NetworkError(f'HTTP {status} without a redirect location for {url}')
+            next_url = urljoin(url, location)
+            _parse_http_url(next_url)
+            if status == 303 or (status in (301, 302) and method not in ('GET', 'HEAD')):
+                method = 'GET'
+                body = None
+                request_headers = {
+                    key: value for key, value in request_headers.items()
+                    if key.lower() != 'content-type'
+                }
+            url = next_url
+            continue
+        if status >= 400:
+            raise NetworkError(f'HTTP {status} for {url}')
+        return _decode_body(data, response_headers.get('Content-Encoding'), url)
+    raise NetworkError(f'Too many redirects for {url}')
 
 
 def _cache_key(method, url, body):
@@ -84,7 +205,7 @@ class HttpClient:
 
     def __init__(self, cache_dir=None, fetch=None, timeout=DEFAULT_TIMEOUT, user_agent=None):
         self.cache_dir = Path(cache_dir) if cache_dir else None
-        self.fetch = fetch or _urllib_fetch
+        self.fetch = fetch or _http_fetch
         self.timeout = timeout
         self.user_agent = user_agent or f'HistoricalImageryBrowser/{__version__}'
         self._memory = OrderedDict()
@@ -186,6 +307,14 @@ class HttpClient:
         return self._request('POST', url, body, {
             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         }, max_age)
+
+    def close(self):
+        """Close keep-alive connections opened by the current thread."""
+        pool = getattr(_THREAD_CONNECTIONS, 'pool', None)
+        if not pool:
+            return
+        for key, conn in list(pool.items()):
+            _drop_connection(key, conn)
 
     def delete(self, url, body=None):
         if body is None:

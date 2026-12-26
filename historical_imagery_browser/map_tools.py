@@ -29,22 +29,22 @@ class AreaMapTool(QgsMapTool):
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
-        point = QgsPointXY(self.toMapCoordinates(event.pos()))
+        point = QgsPointXY(self.toMapCoordinates(event.originalPixelPoint()))
         if self.rectangle and self.points:
             self._finish_rectangle(point)
         else:
             self.points.append(point)
-            self.press_position = event.pos()
+            self.press_position = event.originalPixelPoint()
             self._preview(point)
 
     def canvasReleaseEvent(self, event):
         if self.rectangle and self.points and event.button() == Qt.MouseButton.LeftButton and self.press_position is not None:
-            if (event.pos() - self.press_position).manhattanLength() > 4:
-                self._finish_rectangle(QgsPointXY(self.toMapCoordinates(event.pos())))
+            if (event.originalPixelPoint() - self.press_position).manhattanLength() > 4:
+                self._finish_rectangle(QgsPointXY(self.toMapCoordinates(event.originalPixelPoint())))
 
     def canvasMoveEvent(self, event):
         if self.points:
-            self._preview(QgsPointXY(self.toMapCoordinates(event.pos())))
+            self._preview(QgsPointXY(self.toMapCoordinates(event.originalPixelPoint())))
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:

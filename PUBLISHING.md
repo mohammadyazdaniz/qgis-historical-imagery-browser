@@ -6,13 +6,33 @@ Plugin ID: 7579
 Repository: https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser
 
 Historical Imagery Browser is published on QGIS Plugins. The current release is
-**0.5.3**, marked experimental, for QGIS 3.22–3.99. Its GitHub release is
-https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/releases/tag/v0.5.3
-with the packaged asset `historical_imagery_browser-0.5.3.zip`.
+**0.5.5**, marked experimental, for QGIS 3.22–4.99 (QGIS 3/Qt5 and QGIS 4/Qt6).
+Its GitHub release is
+https://github.com/mohammadyazdaniz/qgis-historical-imagery-browser/releases/tag/v0.5.5
+with the packaged asset `historical_imagery_browser-0.5.5.zip`.
 
 Experimental plugins may require **Show experimental plugins** to be enabled in the
 QGIS Plugin Manager before users can find them. Update the current-release notes
 in this section when a new version is published.
+
+## QGIS 4 (Qt6) compatibility
+
+QGIS 4 uses Qt6. Keep one plugin package compatible with both QGIS 3 and QGIS 4:
+
+- Keep `qgisMinimumVersion=3.22` and set `qgisMaximumVersion=4.99`. Do not add
+  `supportsQt6`; it is ignored/removed in QGIS 4. A maximum of `3.99` hides the
+  plugin from QGIS 4.
+- Import `QAction` from `qgis.PyQt.QtGui` on Qt6, with a `QtWidgets` fallback for
+  Qt5 (see `historical_imagery_browser/plugin.py`).
+- Keep Qt enums scoped, and use `QgsMapMouseEvent.originalPixelPoint()` instead of
+  `QMouseEvent.pos()`, which is not exposed in PyQt6 (see `map_tools.py`).
+- Keep the supported-version statements in `metadata.txt`, `README.md`, the About
+  tab and this guide in sync with what has actually been tested.
+
+Before publishing a QGIS 4-compatible build, run the offline tests with QGIS 3 and
+QGIS 4 Python wrappers, then smoke-test the ZIP in a clean QGIS 4 profile: confirm
+the plugin loads without an import error, open the dock, draw both a rectangle and
+a polygon, run one date lookup, and verify one export and the saved layer.
 
 Every version is published as its own immutable ZIP. Never rebuild, rename or
 replace a ZIP that was already uploaded or attached to a release; make the fix in a
@@ -59,7 +79,7 @@ On Windows, use `python package_plugin.py` if Python is on `PATH`, or QGIS's
 interpreter with its full path.
 
 The script writes `dist/historical_imagery_browser-<version>.zip`, for example
-`dist/historical_imagery_browser-0.5.3.zip`. `dist/` is gitignored. If that
+`dist/historical_imagery_browser-0.5.5.zip`. `dist/` is gitignored. If that
 versioned file already exists, the build stops without changing it. Checks always
 run and stop the build if a rule fails. `--check-publication` is accepted for
 compatibility. The checks cover:
@@ -98,7 +118,8 @@ caches, executables, hidden files and release ZIPs are not packaged.
    to overwrite an existing versioned ZIP.
 2. Build the ZIP and run the checks with `python3 package_plugin.py` (on Windows use
    the appropriate Python command).
-3. Install the ZIP in a fresh QGIS profile and restart. Try a small rectangle and a
+3. Install the ZIP in a fresh QGIS profile and restart. For a QGIS 4-compatible
+   build, test in both QGIS 3 and QGIS 4 profiles. Try a small rectangle and a
    polygon for each export format, each provider and your relevant date modes.
    Use imagery only where you have permission. Check cancellation, missing dates,
    an unreachable service, world files, TIFF CRS and saved coverage.
@@ -107,8 +128,8 @@ caches, executables, hidden files and release ZIPs are not packaged.
    release, set `experimental=False` in `metadata.txt`, update `README.md` and
    update the current-release notes in this file. That status change requires a
    new version and upload; an existing release cannot be edited.
-5. Commit the changes and create a GitHub release tag such as `v0.5.4`. Attach the
-   matching `dist/historical_imagery_browser-0.5.4.zip` (use the actual new version)
+5. Commit the changes and create a GitHub release tag such as `v0.5.5`. Attach the
+   matching `dist/historical_imagery_browser-0.5.5.zip` (use the actual new version)
    to the release. Keep the source code public and leave earlier release ZIPs
    untouched. Do not push `dist/`.
 6. Publish the ZIP to QGIS Plugins as described below. Once the new version is
@@ -179,6 +200,7 @@ Python wrapper (adjust the QGIS version/path if needed):
 
 ```powershell
 & "C:\Program Files\QGIS 3.44.7\bin\python-qgis.bat" tests\test_plugin.py
+& "C:\Program Files\QGIS 4.4.0\bin\python-qgis.bat" tests\test_plugin.py
 ```
 
 Tests generate synthetic JPEGs, encrypted packets, WMTS capabilities and metadata
